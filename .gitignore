@@ -53,3 +53,7 @@ supabase/.temp/
 # Office temporary lock files
 ~$*
 
+
+# Cloudflare Workers local secrets / build output
+.dev.vars
+.wrangler/

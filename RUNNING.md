@@ -75,6 +75,7 @@ npm run preview
 👉 **[docs/domain-dns.md](./docs/domain-dns.md)**
 
 - النطاق الأساسي: **www.echocore412.com**
+- النقل لـ Cloudflare Workers (استضافة + SEO لكل صفحة): **[docs/cloudflare-worker.md](./docs/cloudflare-worker.md)**
 - احذف سجلات A الزائدة على الـ apex (`15.197…` / `3.33…`) — تُفسد HTTPS على `echocore412.com`
 
 ### أسرار Edge (G2Bulk / Sam)

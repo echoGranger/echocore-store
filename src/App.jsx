@@ -1870,7 +1870,7 @@ export default function App() {
       </a>
       <LangSwitchOverlay t={translations[overlayLang] || t} active={langSwitching} />
       <ScrollToTop />
-      <DocumentMeta t={t} lang={lang} games={games} />
+      <DocumentMeta t={t} lang={lang} games={games} offers={offers} />
       <Header
         t={t}
         lang={lang}

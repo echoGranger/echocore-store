@@ -5,13 +5,13 @@ import { applyDocumentMeta, resolveRouteMeta } from '../../lib/documentMeta';
 /**
  * Updates <title>, description, OG tags on every client route change.
  */
-export default function DocumentMeta({ t = {}, lang = 'ar', games = [] }) {
+export default function DocumentMeta({ t = {}, lang = 'ar', games = [], offers = [] }) {
   const location = useLocation();
 
   useEffect(() => {
-    const meta = resolveRouteMeta(location.pathname, t, lang, games);
+    const meta = resolveRouteMeta(location.pathname, t, lang, games, offers);
     applyDocumentMeta(meta);
-  }, [location.pathname, t, lang, games]);
+  }, [location.pathname, t, lang, games, offers]);
 
   return null;
 }

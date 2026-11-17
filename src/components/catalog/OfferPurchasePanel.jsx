@@ -5,6 +5,7 @@ import { formatPrice, getOfferDiscount, getOfferDisplayName } from '../../lib/of
 import PartnerPriceBadge from '../ui/PartnerPriceBadge';
 import { EventComparePrice } from '../events/EventParts';
 import { getSypPriceHint } from '../../lib/sypPriceHint';
+import { getOfferRegionLabel } from '../../lib/regionMeta';
 
 export default function OfferPurchasePanel({
   offer,
@@ -84,11 +85,11 @@ export default function OfferPurchasePanel({
           </div>
         )}
 
-        {(offer.region || game?.region_label) && (
+        {getOfferRegionLabel(offer, game) && (
           <div className="catalog-purchase-panel__meta">
             <div className="flex items-center gap-2 text-sm text-[var(--text-sec)]">
               <Globe className="w-4 h-4 text-[var(--accent)] shrink-0" />
-              <span>{t.region}: <strong>{offer.region || game.region_label}</strong></span>
+              <span>{t.region}: <strong>{getOfferRegionLabel(offer, game)}</strong></span>
             </div>
           </div>
         )}

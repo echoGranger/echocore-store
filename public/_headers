@@ -1,0 +1,29 @@
+# Cloudflare Workers static assets: response headers (GitHub Pages ignores this file).
+# HTML for /, /game/* and /sitemap.xml comes from worker/index.js, which sets its own.
+
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  X-Frame-Options: SAMEORIGIN
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
+  Permissions-Policy: camera=(self), microphone=(), geolocation=(), payment=()
+
+# Vite output is content-hashed: cache for a year.
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/fonts/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# Art keeps its file name when replaced: a week, then revalidate.
+/game-covers/*
+  Cache-Control: public, max-age=604800, stale-while-revalidate=86400
+
+/game-thumbs/*
+  Cache-Control: public, max-age=604800, stale-while-revalidate=86400
+
+/game-logos/*
+  Cache-Control: public, max-age=604800, stale-while-revalidate=86400
+
+/events/*
+  Cache-Control: public, max-age=86400

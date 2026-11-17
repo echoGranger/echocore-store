@@ -5,6 +5,8 @@
 
 import { getConfiguredSiteHost } from './siteDomain';
 import { brandUserText } from './branding';
+import { formatMessage } from './i18n';
+import { getOfferSlug } from './offerRoutes';
 
 const DEFAULT_SITE_NAME = 'ECHOCORE Store';
 
@@ -21,7 +23,7 @@ export function getSiteOrigin() {
  * Map pathname → meta keys resolved from `t` (translations).
  * Returns { title, description } strings ready to set.
  */
-export function resolveRouteMeta(pathname, t = {}, lang = 'ar', games = []) {
+export function resolveRouteMeta(pathname, t = {}, lang = 'ar', games = [], offers = []) {
   const path = (pathname || '/').replace(/\/+$/, '') || '/';
   const site = t.seoSiteName || DEFAULT_SITE_NAME;
 
@@ -118,8 +120,16 @@ export function resolveRouteMeta(pathname, t = {}, lang = 'ar', games = []) {
     const slug = decodeURIComponent(path.split('/')[2] || '');
     const game = (games || []).find((row) => row.slug === slug || String(row.id) === slug);
     const gameName = game ? brandUserText(lang === 'ar' ? game.name_ar || game.name_en : game.name_en || game.name_ar) : '';
+    const offerToken = path.split('/')[3] || '';
+    const offer = game && offerToken
+      ? (offers || []).find((row) => row.game_id === game.id && getOfferSlug(row) === offerToken)
+      : null;
+    const packName = offer ? brandUserText(lang === 'ar' ? offer.name_ar || offer.name_en : offer.name_en || offer.name_ar) : '';
+    let pageTitle = t.seoGameTitle || site;
+    if (packName) pageTitle = formatMessage(t.seoOfferPageTitle, { pack: packName, game: gameName });
+    else if (gameName) pageTitle = formatMessage(t.seoGamePageTitle, { game: gameName });
     meta = {
-      title: gameName || t.seoGameTitle || site,
+      title: pageTitle,
       description: t.seoGamesDescription || t.seoDefaultDescription,
     };
   } else if (!meta && path.startsWith('/dashboard')) {

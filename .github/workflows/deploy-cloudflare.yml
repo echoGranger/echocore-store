@@ -1,0 +1,78 @@
+# Deploy to Cloudflare Workers (static assets + worker/index.js SEO script).
+# Setup: docs/cloudflare-worker.md
+#
+# - Manual run (Actions → Deploy to Cloudflare → Run workflow): pick preview or production.
+# - Push to main: deploys production only once the repo variable CLOUDFLARE_DEPLOY is "true",
+#   so nothing runs (or fails) before the Cloudflare account is ready.
+name: Deploy to Cloudflare
+
+on:
+  push:
+    branches: ['main']
+  workflow_dispatch:
+    inputs:
+      target:
+        description: 'preview = *.workers.dev test URL, production = www.echocore412.com'
+        type: choice
+        options: [preview, production]
+        default: preview
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cloudflare-${{ github.event.inputs.target || 'production' }}
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    if: github.event_name == 'workflow_dispatch' || vars.CLOUDFLARE_DEPLOY == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+
+      - name: Set up Node
+        uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
+        with:
+          node-version: lts/*
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci --include=dev
+        env:
+          NODE_ENV: development
+
+      - name: Lint
+        run: npm run lint
+        env:
+          NODE_ENV: development
+
+      - name: Test
+        run: npm test
+        env:
+          NODE_ENV: development
+          NODE_NO_WARNINGS: '1'
+
+      - name: Build
+        env:
+          NODE_ENV: production
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+          VITE_BASE_PATH: ${{ secrets.VITE_BASE_PATH }}
+          VITE_SITE_DOMAIN: ${{ secrets.VITE_SITE_DOMAIN }}
+        run: npm run build
+
+      - name: Deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+          TARGET: ${{ github.event.inputs.target || 'production' }}
+        run: |
+          ENV_FLAG=""
+          if [ "$TARGET" = "production" ]; then ENV_FLAG="--env production"; fi
+          npx --yes wrangler@4.163.0 deploy $ENV_FLAG \
+            --var "SUPABASE_URL:$SUPABASE_URL" \
+            --var "SUPABASE_ANON_KEY:$SUPABASE_ANON_KEY"

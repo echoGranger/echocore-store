@@ -1,4 +1,18 @@
+import { useEffect } from 'react';
+
+/** Keeps unknown URLs out of search results (the SPA answers them with 200). */
+function useNoIndex() {
+  useEffect(() => {
+    const tag = document.createElement('meta');
+    tag.name = 'robots';
+    tag.content = 'noindex';
+    document.head.appendChild(tag);
+    return () => tag.remove();
+  }, []);
+}
+
 export default function NotFoundView({ t = {}, navigate }) {
+  useNoIndex();
   return (
     <div className="max-w-lg mx-auto mt-16 sm:mt-24 px-4 text-center animate-fade-in">
       <p className="text-7xl font-black text-[var(--accent)]/30 mb-2">404</p>

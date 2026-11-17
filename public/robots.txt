@@ -13,5 +13,7 @@ Disallow: /notifications
 Disallow: /invoice
 Disallow: /banned
 Disallow: /success
+# Purchase step of each pack (the pack page itself stays indexable)
+Disallow: /game/*/*/buy
 
 Sitemap: https://www.echocore412.com/sitemap.xml

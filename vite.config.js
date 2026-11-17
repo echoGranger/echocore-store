@@ -13,7 +13,7 @@ export default defineConfig(({ command, mode }) => {
     plugins: [react()],
     test: {
       environment: 'node',
-      include: ['src/**/*.test.js'],
+      include: ['src/**/*.test.js', 'worker/**/*.test.js'],
       // CI has no .env — avoid crash when suites import modules that load supabase.js
       env: {
         VITE_SUPABASE_URL: process.env.VITE_SUPABASE_URL || 'http://127.0.0.1:54321',

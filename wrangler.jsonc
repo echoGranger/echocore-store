@@ -1,0 +1,38 @@
+// ECHOCORE Store on Cloudflare Workers (static assets + a small SEO script).
+// Setup and switch-over steps: docs/cloudflare-worker.md
+//
+//   npx wrangler@4 deploy                  → preview: echocore-store-preview.<account>.workers.dev
+//   npx wrangler@4 deploy --env production → www.echocore412.com (needs the zone in this account)
+//
+// SUPABASE_URL / SUPABASE_ANON_KEY come from the deploy command (--var), not this file.
+{
+  "name": "echocore-store-preview",
+  "main": "worker/index.js",
+  "compatibility_date": "2026-11-01",
+  "workers_dev": true,
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    // React Router handles every route: unknown paths get index.html.
+    "not_found_handling": "single-page-application",
+    // Only these paths run worker/index.js (per-page SEO + live sitemap).
+    // Every other request is a plain static file and costs no Worker invocation.
+    "run_worker_first": ["/", "/sitemap.xml", "/game/*"]
+  },
+  "observability": { "enabled": true },
+  "vars": {
+    "SITE_DOMAIN": ""
+  },
+  "env": {
+    "production": {
+      "name": "echocore-store",
+      "workers_dev": false,
+      "routes": [
+        { "pattern": "www.echocore412.com", "custom_domain": true }
+      ],
+      "vars": {
+        "SITE_DOMAIN": "www.echocore412.com"
+      }
+    }
+  }
+}

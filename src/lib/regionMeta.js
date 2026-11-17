@@ -147,6 +147,12 @@ export function isKnownRegionLabel(value = '') {
   return Boolean(REGION_TOKENS[normalizeRegionToken(value)]) || KNOWN_REGION_LABELS.has(String(value).trim());
 }
 
+/** Region to show for an offer: its own region when real, else the game's. */
+export function getOfferRegionLabel(offer, game) {
+  if (isKnownRegionLabel(offer?.region)) return offer.region;
+  return game?.region_label || '';
+}
+
 export function slugifyBaseKey(value = '') {
   return String(value)
     .trim()

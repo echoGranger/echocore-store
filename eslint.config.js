@@ -5,7 +5,7 @@ import reactRefresh from 'eslint-plugin-react-refresh'
 import { defineConfig, globalIgnores } from 'eslint/config'
 
 export default defineConfig([
-  globalIgnores(['dist']),
+  globalIgnores(['dist', '.wrangler', '.claude']),
   {
     files: ['vite.config.js', 'scripts/**/*.mjs'],
     languageOptions: {
@@ -35,6 +35,13 @@ export default defineConfig([
         ignoreRestSiblings: true,
       }],
       'react-refresh/only-export-components': 'off',
+    },
+  },
+  {
+    // Cloudflare Worker runtime (worker/index.js)
+    files: ['worker/**/*.js'],
+    languageOptions: {
+      globals: { ...globals.serviceworker, HTMLRewriter: 'readonly' },
     },
   },
 ])

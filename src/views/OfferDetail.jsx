@@ -24,6 +24,7 @@ import { EventComparePrice } from '../components/events/EventParts';
 import { ManualDeliveryInfo } from '../components/catalog/ManualDelivery';
 import { deliveryEta, isManualGame } from '../lib/manualProducts';
 import { useOfferAffordability } from '../lib/offerAffordability';
+import { getOfferRegionLabel } from '../lib/regionMeta';
 
 function redemptionMethodLabel(game, t) {
   if (game?.redemption_method === 'uid') return t.redemptionUid;
@@ -91,7 +92,7 @@ export default function OfferDetail({
   const catalogTrail = displayGame
     ? buildGameBreadcrumb(displayGame, t, lang, navigate, { offerName })
     : null;
-  const regionLabel = offer.region || game?.region_label || null;
+  const regionLabel = getOfferRegionLabel(offer, game) || null;
   const deliveryLabel = isManual
     ? (deliveryEta(game, lang) || t.manualDeliveryDefaultEta)
     : redemptionMethodLabel(game, t);
