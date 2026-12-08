@@ -63,11 +63,27 @@ function priceRange(offers = []) {
   return { low: Math.min(...prices), high: Math.max(...prices), count: prices.length };
 }
 
-/** Our own art is stored with the production origin; anything else is used as-is. */
-function absoluteImage(url, origin) {
+function bareHost(hostname = '') {
+  return String(hostname).toLowerCase().replace(/^www\./, '');
+}
+
+/**
+ * Absolute image URL for meta tags. Our own art may be stored with an older
+ * host (www.echocore412.com): point it at the canonical origin so link
+ * previews don't depend on following a redirect. Anything else is used as-is.
+ */
+export function absoluteImage(url, origin) {
   if (!url) return `${origin}/og-image.jpg`;
   if (url.startsWith('/')) return `${origin}${url}`;
   if (/^https?:\/\/api\.g2bulk\.com\//i.test(url)) return `${origin}/og-image.jpg`;
+  try {
+    const parsed = new URL(url);
+    if (bareHost(parsed.hostname) === bareHost(new URL(origin).hostname)) {
+      return `${origin}${parsed.pathname}${parsed.search}`;
+    }
+  } catch {
+    /* not a URL: use as-is */
+  }
   return url;
 }
 

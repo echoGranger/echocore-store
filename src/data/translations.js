@@ -1826,7 +1826,7 @@ export const translations = {
     adminForceSyncConfirm: "مزامنة حالة الطلب من المورد الآن؟",
     homeHeading: "متجر ECHOCORE — شحن ألعاب فوري وبطاقات رقمية",
     seoGamePageTitle: "شحن {game} فوري",
-    seoGamePageDescription: "اشحن {game} فوراً من متجر ECHOCORE: {count} باقة تبدأ من ${price}. دفع آمن وتسليم خلال دقائق.",
+    seoGamePageDescription: "اشحن {game} فوراً من متجر ECHOCORE. عدد الباقات: {count}، والأسعار تبدأ من ${price}. دفع آمن وتسليم خلال دقائق.",
     seoGamePageDescriptionNoPrice: "اشحن {game} فوراً من متجر ECHOCORE. دفع آمن وتسليم خلال دقائق.",
     seoGameProductName: "شحن {game}",
     seoOfferPageTitle: "{pack} — {game}",

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  absoluteImage,
   escapeXml,
   findOfferBySlug,
   gameLinksHtml,
@@ -72,5 +73,19 @@ describe('sitemap and links', () => {
     expect(gameLinksHtml([{ slug: 'x', name_en: '<b>X</b>' }], ORIGIN)).toContain('&lt;b&gt;X&lt;/b&gt;');
     expect(jsonLd({ a: '</script><script>' })).not.toContain('</script>');
     expect(escapeXml('a&b')).toBe('a&amp;b');
+  });
+});
+
+describe('absoluteImage', () => {
+  it('moves our own www-hosted art to the canonical origin', () => {
+    expect(absoluteImage('https://www.echocore412.com/game-covers/a.webp', ORIGIN))
+      .toBe('https://echocore412.com/game-covers/a.webp');
+  });
+
+  it('keeps other hosts, makes paths absolute, and replaces supplier art', () => {
+    expect(absoluteImage('https://cdn.example.com/a.png', ORIGIN)).toBe('https://cdn.example.com/a.png');
+    expect(absoluteImage('/game-covers/a.webp', ORIGIN)).toBe('https://echocore412.com/game-covers/a.webp');
+    expect(absoluteImage('https://api.g2bulk.com/x.png', ORIGIN)).toBe('https://echocore412.com/og-image.jpg');
+    expect(absoluteImage('', ORIGIN)).toBe('https://echocore412.com/og-image.jpg');
   });
 });

@@ -3488,10 +3488,18 @@ Deno.serve(async (req) => {
       const newOfferRows: Record<string, unknown>[] = [];
       const offerUpdateTasks: Array<{ id: string; row: Record<string, unknown>; existing: Record<string, unknown> }> = [];
 
+      const queuedNames = new Set<string>();
+
       for (const item of catalogues) {
         const catalogueName = String(item.name || '').trim();
         if (!catalogueName) continue;
         liveNames.push(catalogueName);
+        // offers_game_catalogue_uidx is unique per (game_id, name): a duplicate
+        // name from the supplier would make the whole batch insert fail.
+        if (queuedNames.has(catalogueName)) {
+          offersSkipped += 1;
+          continue;
+        }
 
         const cost = Number(item.amount);
         if (!Number.isFinite(cost) || cost <= 0) {
@@ -3528,6 +3536,7 @@ Deno.serve(async (req) => {
           g2bulk_synced_at: syncNow,
         };
 
+        queuedNames.add(catalogueName);
         const existingOffer = existingByCatalogueName.get(catalogueName);
         if (existingOffer?.id) {
           offerUpdateTasks.push({
@@ -3637,6 +3646,10 @@ Deno.serve(async (req) => {
         allowedEntries.push([categoryId, group]);
       }
 
+      // Batches resume by position across separate cron runs, and each run
+      // re-reads the supplier list: sort so a reordered list never skips or
+      // repeats a category.
+      allowedEntries.sort(([a], [b]) => a - b);
       const totalCategories = allowedEntries.length;
       const offset = Math.max(0, Number(batchOpts.offset) || 0);
       const rawLimit = Number(batchOpts.limit) || 0;
@@ -3747,7 +3760,9 @@ Deno.serve(async (req) => {
             const productId = Number(product.id);
             const stock = Number(product.stock ?? 0);
             const cost = Number(product.unit_price);
-            if (!Number.isFinite(productId) || !Number.isFinite(cost) || cost <= 0) {
+            // offers_g2bulk_product_uidx is unique: skip a repeated product id
+            // instead of failing the whole category insert.
+            if (!Number.isFinite(productId) || !Number.isFinite(cost) || cost <= 0 || liveProductIdSet.has(productId)) {
               offersSkipped += 1;
               continue;
             }
