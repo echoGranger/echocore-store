@@ -1,4 +1,4 @@
-# ECHOCORE Store — https://www.echocore412.com
+# ECHOCORE Store — https://echocore412.com
 User-agent: *
 Allow: /
 
@@ -16,4 +16,4 @@ Disallow: /success
 # Purchase step of each pack (the pack page itself stays indexable)
 Disallow: /game/*/*/buy
 
-Sitemap: https://www.echocore412.com/sitemap.xml
+Sitemap: https://echocore412.com/sitemap.xml

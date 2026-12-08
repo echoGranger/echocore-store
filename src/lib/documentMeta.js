@@ -1,6 +1,6 @@
 /**
  * Client-side document title / description / Open Graph for SPA routes.
- * Canonical origin: VITE_SITE_DOMAIN (www.echocore412.com).
+ * Canonical origin: VITE_SITE_DOMAIN (echocore412.com).
  */
 
 import { getConfiguredSiteHost } from './siteDomain';
@@ -16,7 +16,7 @@ export function getSiteOrigin() {
   if (typeof window !== 'undefined' && window.location?.origin) {
     return window.location.origin;
   }
-  return 'https://www.echocore412.com';
+  return 'https://echocore412.com';
 }
 
 /**

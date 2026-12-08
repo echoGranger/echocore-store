@@ -12,7 +12,7 @@ on:
   workflow_dispatch:
     inputs:
       target:
-        description: 'preview = *.workers.dev test URL, production = www.echocore412.com'
+        description: 'preview = *.workers.dev test URL, production = echocore412.com'
         type: choice
         options: [preview, production]
         default: preview

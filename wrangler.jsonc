@@ -2,7 +2,7 @@
 // Setup and switch-over steps: docs/cloudflare-worker.md
 //
 //   npx wrangler@4 deploy                  → preview: echocore-store-preview.<account>.workers.dev
-//   npx wrangler@4 deploy --env production → www.echocore412.com (needs the zone in this account)
+//   npx wrangler@4 deploy --env production → echocore412.com (needs the zone in this account)
 //
 // SUPABASE_URL / SUPABASE_ANON_KEY come from the deploy command (--var), not this file.
 {
@@ -28,10 +28,10 @@
       "name": "echocore-store",
       "workers_dev": false,
       "routes": [
-        { "pattern": "www.echocore412.com", "custom_domain": true }
+        { "pattern": "echocore412.com", "custom_domain": true }
       ],
       "vars": {
-        "SITE_DOMAIN": "www.echocore412.com"
+        "SITE_DOMAIN": "echocore412.com"
       }
     }
   }

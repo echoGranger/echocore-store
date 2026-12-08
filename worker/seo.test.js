@@ -9,13 +9,13 @@ import {
   sitemapXml,
 } from './seo.js';
 
-const ORIGIN = 'https://www.echocore412.com';
+const ORIGIN = 'https://echocore412.com';
 const game = {
   id: 'g1',
   slug: 'pubgm',
   name_en: 'PUBG Mobile',
   name_ar: 'PUBG Mobile',
-  image_url: 'https://www.echocore412.com/game-covers/pubgm.webp',
+  image_url: 'https://echocore412.com/game-covers/pubgm.webp',
 };
 const offers = [
   { id: '97333762-aaaa', name_en: 'Prime (1 Month)', price: 0.94 },

@@ -1,11 +1,11 @@
 /**
- * Canonical production host: www.echocore412.com (VITE_SITE_DOMAIN).
- * Apex and other aliases should redirect to https://www.…
+ * Canonical production host: echocore412.com (VITE_SITE_DOMAIN).
+ * www and other aliases should redirect to https://echocore412.com
  */
 
-const DEFAULT_SITE_DOMAIN = 'www.echocore412.com';
+const DEFAULT_SITE_DOMAIN = 'echocore412.com';
 
-/** @returns {string|null} hostname without port, e.g. www.echocore412.com */
+/** @returns {string|null} hostname without port, e.g. echocore412.com */
 export function getConfiguredSiteHost() {
   const explicit = import.meta.env.VITE_AUTH_SITE_URL?.trim();
   if (explicit) {
