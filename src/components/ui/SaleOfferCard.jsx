@@ -3,7 +3,6 @@ import { Link } from 'react-router-dom';
 import { ShoppingCart } from 'lucide-react';
 import AdminEditButton from '../admin/AdminEditButton';
 import AdminOfferCostBadge from '../admin/AdminOfferCostBadge';
-import BorderGlow from './BorderGlow';
 import { formatPrice, getOfferDisplayName } from '../../lib/offerDisplay';
 import { getGameOfferPath } from '../../lib/offerRoutes';
 import { getOfferDiscount } from '../../lib/saleOffers';
@@ -58,19 +57,10 @@ export default function SaleOfferCard({
   };
 
   return (
-    <BorderGlow
-      edgeSensitivity={25}
-      borderRadius={16}
-      glowRadius={30}
-      glowIntensity={0.8}
-      coneSpread={25}
-      fillOpacity={0.35}
-      className={className}
-    >
     <Link
       to={offerPath}
       onClick={handleOpen}
-      className="storefront-card sale-offer-card group flex flex-col cursor-pointer transition-all duration-300 active:scale-[0.99]"
+      className={`storefront-card sale-offer-card group flex flex-col cursor-pointer transition-all duration-300 active:scale-[0.99] ${className}`.trim()}
     >
       {/* Image */}
       <div className="relative aspect-[16/10] sm:aspect-[4/3] overflow-hidden bg-[var(--bg-elevated)] flex-shrink-0">
@@ -190,6 +180,5 @@ export default function SaleOfferCard({
         </div>
       </div>
     </Link>
-    </BorderGlow>
   );
 }

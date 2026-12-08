@@ -90,13 +90,15 @@ export function resolveStorefrontGame(games = [], gameOrSlug) {
   return game;
 }
 
-export function getDisplayGameForOffer(offer, games = []) {
+export function getDisplayGameForOffer(offer, games = [], gamesById = null) {
   if (!offer) return null;
+  if (gamesById instanceof Map) return gamesById.get(offer.game_id) || null;
   return games.find((game) => game.id === offer.game_id) || null;
 }
 
-export function getFulfillmentGameForOffer(offer, games = []) {
+export function getFulfillmentGameForOffer(offer, games = [], gamesById = null) {
   if (!offer) return null;
+  if (gamesById instanceof Map) return gamesById.get(offer.game_id) || null;
   return games.find((game) => game.id === offer.game_id) || null;
 }
 

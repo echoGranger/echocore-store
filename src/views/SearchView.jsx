@@ -7,7 +7,6 @@ import SaleOfferCard from '../components/ui/SaleOfferCard';
 import CatalogGrid from '../components/catalog/CatalogGrid';
 import { getDisplayGameForOffer } from '../lib/gameRegions';
 import {
-  countActiveOffers,
   getGiftCardGames,
   getGamingAccountGames,
   getVisibleTopupGames,
@@ -141,6 +140,21 @@ export default function SearchView({
     </form>
   );
 
+  const gamesById = useMemo(
+    () => new Map(games.map((g) => [g.id, g])),
+    [games],
+  );
+
+  const offerCountByGame = useMemo(() => {
+    const map = new Map();
+    for (const offer of offers) {
+      if (offer && offer.active !== false && offer.game_id) {
+        map.set(offer.game_id, (map.get(offer.game_id) || 0) + 1);
+      }
+    }
+    return map;
+  }, [offers]);
+
   const matchedTopupGames = useMemo(() => {
     const matchedIds = new Set(
       filterTopupGamesByQuery(games, query).map((game) => game.id),
@@ -155,16 +169,16 @@ export default function SearchView({
 
   const matchedGiftCardGames = useMemo(
     () => getGiftCardGames(matchedVoucherGames)
-      .map((game) => ({ ...game, offerCount: countActiveOffers(game.id, offers) }))
+      .map((game) => ({ ...game, offerCount: offerCountByGame.get(game.id) || 0 }))
       .filter((game) => game.offerCount > 0),
-    [matchedVoucherGames, offers],
+    [matchedVoucherGames, offerCountByGame],
   );
 
   const matchedAccountGames = useMemo(
     () => getGamingAccountGames(matchedVoucherGames)
-      .map((game) => ({ ...game, offerCount: countActiveOffers(game.id, offers) }))
+      .map((game) => ({ ...game, offerCount: offerCountByGame.get(game.id) || 0 }))
       .filter((game) => game.offerCount > 0),
-    [matchedVoucherGames, offers],
+    [matchedVoucherGames, offerCountByGame],
   );
 
   const matchedOffers = useMemo(
@@ -373,7 +387,7 @@ export default function SearchView({
                   <motion.div key={offer.id} variants={itemMotion}>
                     <SaleOfferCard
                       offer={offer}
-                      game={getDisplayGameForOffer(offer, games)}
+                      game={getDisplayGameForOffer(offer, games, gamesById)}
                       t={t}
                       lang={lang}
                       onSelectOffer={onSelectOffer}

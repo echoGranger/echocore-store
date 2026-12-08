@@ -420,7 +420,11 @@ export default function AdminG2BulkSettings({ t = {}, lang = 'ar', onCatalogSync
         total: progress.total,
       });
     }
-    if (progress.phase === 'vouchers') return t.g2bulkGiftCardsPhase;
+    if (progress.phase === 'vouchers') {
+      return progress.total > 0
+        ? `${t.g2bulkGiftCardsPhase} (${progress.current}/${progress.total})`
+        : t.g2bulkGiftCardsPhase;
+    }
     if (progress.phase === 'finalize') return t.g2bulkFinishing;
     return t.g2bulkImporting;
   };
@@ -429,9 +433,13 @@ export default function AdminG2BulkSettings({ t = {}, lang = 'ar', onCatalogSync
     if (!progress) return 0;
     if (progress.phase === 'init') return 8;
     if (progress.phase === 'games' && progress.total > 0) {
-      return 8 + Math.round((progress.current / progress.total) * 82);
+      return 8 + Math.round((progress.current / progress.total) * 72);
     }
-    if (progress.phase === 'vouchers') return 94;
+    if (progress.phase === 'vouchers') {
+      return progress.total > 0
+        ? 80 + Math.round((progress.current / progress.total) * 16)
+        : 90;
+    }
     if (progress.phase === 'finalize') return 99;
     return 0;
   };

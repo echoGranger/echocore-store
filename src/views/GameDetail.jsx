@@ -99,6 +99,10 @@ export default function GameDetail({
     : gameOffers;
 
   const catalogSearchQuery = storefrontGame ? getCatalogSearchQuery(storefrontGame) : '';
+  const singleGameList = useMemo(
+    () => (storefrontGame ? [storefrontGame] : []),
+    [storefrontGame],
+  );
 
   if (loadingGames || (!storefrontGame && games.length === 0)) {
     return (
@@ -122,7 +126,7 @@ export default function GameDetail({
 
   const game = storefrontGame;
   const gameName = getGameDisplayName(game, lang);
-  const gameDescription = getGameMarketingDescription(game, lang, games, offers, t);
+  const gameDescription = getGameMarketingDescription(game, lang, singleGameList, gameOffers, t);
   const { breadcrumb, backLabel, backPath } = buildGameBreadcrumb(game, t, lang, navigate);
   const heroBadges = isManual
     ? [{ label: t.manualDeliveryBadge, className: 'border-[var(--accent)]/30 bg-[var(--accent)]/10 text-[var(--accent)]' }]
@@ -283,8 +287,8 @@ export default function GameDetail({
                   enterIndex={index < 12 ? index : null}
                   offer={offer}
                   game={game}
-                  catalogGames={games}
-                  catalogOffers={offers}
+                  catalogGames={singleGameList}
+                  catalogOffers={gameOffers}
                   lang={lang}
                   t={t}
                   regionLabel={hasMixedRegions ? offerRegion(offer, game) : null}

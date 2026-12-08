@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Sparkles } from 'lucide-react';
 import SaleOfferCard from '../components/ui/SaleOfferCard';
 import CatalogGrid from '../components/catalog/CatalogGrid';
-import { getDisplayGameForOffer, offerBelongsToStorefront } from '../lib/gameRegions';
+import { getAllStorefrontProducts, getDisplayGameForOffer, offerBelongsToStorefront } from '../lib/gameRegions';
 import { pickTopBoughtOffers } from '../lib/customerReviews';
 import { fetchBestsellingOfferRanks } from '../lib/bestsellingOffers';
 import { useOfferAffordability } from '../lib/offerAffordability';
@@ -37,16 +37,22 @@ export default function SuggestedOffersView({
     return () => { cancelled = true; };
   }, []);
 
+  const gamesById = useMemo(() => new Map((games || []).map((g) => [g.id, g])), [games]);
+  const storefrontIds = useMemo(
+    () => new Set(getAllStorefrontProducts(games).map((g) => g.id)),
+    [games],
+  );
+
   const pool = useMemo(
-    () => (offers || []).filter((offer) => offerBelongsToStorefront(offer, games)),
-    [offers, games],
+    () => (offers || []).filter((offer) => offerBelongsToStorefront(offer, games, storefrontIds)),
+    [offers, games, storefrontIds],
   );
 
   const suggested = useMemo(
     () => pickTopBoughtOffers(pool, ranks, PAGE_LIMIT).filter((offer) => (
-      !!getDisplayGameForOffer(offer, games)
+      !!getDisplayGameForOffer(offer, games, gamesById)
     )),
-    [pool, ranks, games],
+    [pool, ranks, games, gamesById],
   );
 
   const { unaffordable } = useOfferAffordability(suggested);
@@ -76,14 +82,12 @@ export default function SuggestedOffersView({
         variant="offers"
       >
         {suggested.map((offer) => {
-          const game = getDisplayGameForOffer(offer, games);
+          const game = getDisplayGameForOffer(offer, games, gamesById);
           return (
             <SaleOfferCard
               key={offer.id}
               offer={offer}
               game={game}
-              games={games}
-              offers={offers}
               t={t}
               lang={lang}
               onSelectOffer={onSelectOffer}

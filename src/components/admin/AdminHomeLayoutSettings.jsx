@@ -25,11 +25,10 @@ import {
 import { Spinner } from '../routing/PageLoader';
 import { getCarouselGames } from '../../lib/carouselUtils';
 import {
-  countActiveOffers,
   getCatalogVoucherGames,
   getVisibleTopupGames,
 } from '../../lib/catalogUtils';
-import { offerBelongsToStorefront } from '../../lib/gameRegions';
+import { getAllStorefrontProducts, offerBelongsToStorefront } from '../../lib/gameRegions';
 import { isValidSaleOffer } from '../../lib/saleOffers';
 import { isDisplayableReview } from '../../lib/customerReviews';
 import { formatMessage, formatMoney } from '../../lib/i18n';
@@ -280,11 +279,23 @@ function PickList({
   t = {},
 }) {
   const [filter, setFilter] = useState('');
+  const [visibleLimit, setVisibleLimit] = useState(50);
+  const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
   const filtered = useMemo(() => {
     const q = filter.trim().toLowerCase();
     if (!q) return items;
     return items.filter((i) => String(i.label).toLowerCase().includes(q));
   }, [items, filter]);
+
+  useEffect(() => {
+    setVisibleLimit(50);
+  }, [filter]);
+
+  const visibleItems = useMemo(
+    () => filtered.slice(0, visibleLimit),
+    [filtered, visibleLimit],
+  );
+  const remaining = Math.max(0, filtered.length - visibleItems.length);
 
   return (
     <div>
@@ -298,11 +309,12 @@ function PickList({
         />
       )}
       <div className="max-h-44 overflow-y-auto rounded-xl border border-[var(--border)] bg-[var(--bg-primary)] p-2 space-y-0.5">
-        {filtered.length === 0 ? (
+        {visibleItems.length === 0 ? (
           <p className="text-xs text-[var(--text-muted)] p-2">{empty}</p>
         ) : (
-          filtered.map((item) => {
-            const checked = selectedIds.includes(item.id);
+          <>
+          {visibleItems.map((item) => {
+            const checked = selectedSet.has(item.id);
             return (
               <label
                 key={item.id}
@@ -322,7 +334,17 @@ function PickList({
                 <span className="truncate">{item.label}</span>
               </label>
             );
-          })
+          })}
+          {remaining > 0 && (
+            <button
+              type="button"
+              onClick={() => setVisibleLimit((prev) => prev + 50)}
+              className="w-full text-center text-xs text-[var(--accent)] py-1.5 hover:underline"
+            >
+              {`${t.showMorePlain || 'Show more'} (${remaining})`}
+            </button>
+          )}
+          </>
         )}
       </div>
       {help ? <p className="text-[10px] text-[var(--text-muted)] mt-1.5">{help}</p> : null}
@@ -353,18 +375,31 @@ export default function AdminHomeLayoutSettings({
   const [expandedId, setExpandedId] = useState(null);
   const [addType, setAddType] = useState('game_picks');
 
+  const storefrontGameIds = useMemo(
+    () => new Set(getAllStorefrontProducts(games).map((g) => g.id)),
+    [games],
+  );
+
+  const activeOfferGameIds = useMemo(() => {
+    const ids = new Set();
+    for (const o of offers) {
+      if (o && o.active !== false && o.game_id) ids.add(o.game_id);
+    }
+    return ids;
+  }, [offers]);
+
   const topupGames = useMemo(
     () => getVisibleTopupGames(games, offers, { isAdmin: true }),
     [games, offers],
   );
   const storefrontOffers = useMemo(
-    () => offers.filter((o) => offerBelongsToStorefront(o, games) && o.active !== false),
-    [offers, games],
+    () => offers.filter((o) => offerBelongsToStorefront(o, games, storefrontGameIds) && o.active !== false),
+    [offers, games, storefrontGameIds],
   );
   const redeemGames = useMemo(
     () => getCatalogVoucherGames(games)
-      .filter((g) => countActiveOffers(g.id, offers) > 0 || g.catalog_source === 'live' || g.active !== false),
-    [games, offers],
+      .filter((g) => activeOfferGameIds.has(g.id) || g.catalog_source === 'live' || g.active !== false),
+    [games, activeOfferGameIds],
   );
 
   const statusContext = useMemo(() => ({

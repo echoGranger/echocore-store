@@ -119,12 +119,17 @@ async function updateOfferPreservingPricing(
   offerRow: Record<string, unknown>,
   storeMarkupPercent: number,
   roundStep: number = 0,
+  prefetchedExisting: Record<string, unknown> | null = null,
 ) {
-  const { data: existing } = await serviceClient
-    .from('offers')
-    .select('is_sale, pricing_mode, pricing_margin_percent, price, image_url, sale_image_url, image_custom, sale_image_custom')
-    .eq('id', offerId)
-    .maybeSingle();
+  let existing = prefetchedExisting;
+  if (!existing) {
+    const { data } = await serviceClient
+      .from('offers')
+      .select('is_sale, pricing_mode, pricing_margin_percent, price, image_url, sale_image_url, image_custom, sale_image_custom')
+      .eq('id', offerId)
+      .maybeSingle();
+    existing = (data as Record<string, unknown> | null) ?? null;
+  }
 
   const row = { ...offerRow };
   // Never overwrite admin pricing policy from catalog sync.
@@ -167,8 +172,9 @@ async function updateOfferPreservingSale(
   offerRow: Record<string, unknown>,
   storeMarkupPercent = 15,
   roundStep = 0,
+  prefetchedExisting: Record<string, unknown> | null = null,
 ) {
-  return updateOfferPreservingPricing(serviceClient, offerId, offerRow, storeMarkupPercent, roundStep);
+  return updateOfferPreservingPricing(serviceClient, offerId, offerRow, storeMarkupPercent, roundStep, prefetchedExisting);
 }
 
 async function readJson(req: Request) {
@@ -328,13 +334,20 @@ async function loadStorePricingSettings(serviceClient: ReturnType<typeof createC
 }
 
 const GAMING_ACCOUNT_KEYWORDS = [
-  'xbox', 'playstation', 'psn', 'ps4', 'ps5', 'ps plus', 'nintendo', 'game pass', 'gamepass',
-  'live gold', 'steam wallet', 'steam card', 'steam gift', 'netflix', 'spotify', 'disney',
-  'prime video', 'amazon gift', 'apple', 'itunes', 'app store', 'apple gift', 'google play',
-  'razer', 'razer gold', 'zgold', 'z gold', 'gold pin', 'paysafe', 'paysafecard',
-  'blizzard', 'battle.net', 'battlenet', 'epic games', 'origin', 'ea play',
-  'office', 'windows', 'chatgpt', 'discord nitro', 'vpn', 'subscription', 'membership',
-  'account', 'wallet code', 'store credit',
+  'xbox', 'playstation', 'psn', 'ps4', 'ps5', 'ps plus', 'psplus',
+  'nintendo', 'eshop', 'e-shop', 'switch online',
+  'game pass', 'gamepass', 'live gold', 'ultimate',
+  'steam wallet', 'steam card', 'steam account', 'steam gift',
+  'netflix', 'spotify', 'disney', 'hulu', 'prime video', 'amazon gift', 'amazon card',
+  'apple', 'itunes', 'app store', 'apple gift', 'apple card',
+  'google play', 'google gift',
+  'razer', 'razer gold', 'zgold', 'z gold', 'gold pin',
+  'paysafe', 'paysafecard', 'pay safe',
+  'blizzard', 'battle.net', 'battlenet', 'battle net',
+  'epic games', 'epic gift',
+  'origin', 'ea play', 'ea gift',
+  'office', 'windows', 'chatgpt', 'openai', 'discord nitro', 'vpn',
+  'subscription', 'membership', 'account', 'wallet code', 'store credit',
 ];
 
 function classifyVoucherSegment(title = '') {
@@ -383,6 +396,7 @@ function pushCheckSample(list: Json[], item: Json, max = 8) {
 }
 
 const CATALOG_BATCH_MAX = 8;
+const VOUCHER_BATCH_MAX = 20;
 
 async function fetchGameFieldsInfo(code: string): Promise<{ fields: string[]; notes: string; ok: boolean }> {
   try {
@@ -733,9 +747,9 @@ async function loadPullSelection(serviceClient: ReturnType<typeof createClient>)
 }
 
 async function buildPullCatalogPruneSnapshot() {
-  const [validGames, categoriesPayload] = await Promise.all([
+  const [validGames, categories] = await Promise.all([
     fetchG2GamesPublic().then((rows) => filterValidG2Games(rows)),
-    fetch(`${G2BULK_BASE}/category`).then((res) => res.json().catch(() => ({}))),
+    fetchSupplierList('/category', 'categories'),
   ]);
 
   const games = validGames
@@ -754,7 +768,6 @@ async function buildPullCatalogPruneSnapshot() {
     })
     .sort((a, b) => a.name.localeCompare(b.name));
 
-  const categories = Array.isArray(categoriesPayload.categories) ? categoriesPayload.categories : [];
   const accounts: Json[] = [];
   const giftCards: Json[] = [];
 
@@ -3459,6 +3472,22 @@ Deno.serve(async (req) => {
         return { gamesSynced, offersSynced, offersSkipped };
       }
 
+      const { data: existingTopupOffers } = await serviceClient
+        .from('offers')
+        .select('id, g2bulk_catalogue_name, catalog_source, g2bulk_type, is_sale, pricing_mode, pricing_margin_percent, price, image_url, sale_image_url, image_custom, sale_image_custom')
+        .eq('game_id', gameId);
+
+      const existingByCatalogueName = new Map<string, Record<string, unknown>>();
+      for (const row of existingTopupOffers || []) {
+        const key = String(row.g2bulk_catalogue_name || '').trim();
+        if (key && !existingByCatalogueName.has(key)) {
+          existingByCatalogueName.set(key, row as Record<string, unknown>);
+        }
+      }
+
+      const newOfferRows: Record<string, unknown>[] = [];
+      const offerUpdateTasks: Array<{ id: string; row: Record<string, unknown>; existing: Record<string, unknown> }> = [];
+
       for (const item of catalogues) {
         const catalogueName = String(item.name || '').trim();
         if (!catalogueName) continue;
@@ -3499,37 +3528,47 @@ Deno.serve(async (req) => {
           g2bulk_synced_at: syncNow,
         };
 
-        const { data: existingOffer } = await serviceClient
-          .from('offers')
-          .select('id')
-          .eq('game_id', gameId)
-          .eq('g2bulk_catalogue_name', catalogueName)
-          .maybeSingle();
-
+        const existingOffer = existingByCatalogueName.get(catalogueName);
         if (existingOffer?.id) {
-          const error = await updateOfferPreservingSale(serviceClient, existingOffer.id, offerRow, markup, roundStep);
-          if (error) throw error;
+          offerUpdateTasks.push({
+            id: String(existingOffer.id),
+            row: offerRow,
+            existing: existingOffer,
+          });
         } else {
-          const { error } = await serviceClient.from('offers').insert({
+          newOfferRows.push({
             ...offerRow,
             pricing_mode: 'auto',
           });
-          if (error) throw error;
         }
         offersSynced += 1;
       }
 
-      const { data: staleOffers } = await serviceClient
-        .from('offers')
-        .select('id, g2bulk_catalogue_name')
-        .eq('game_id', gameId)
-        .eq('catalog_source', 'g2bulk')
-        .eq('g2bulk_type', 'topup');
+      if (newOfferRows.length > 0) {
+        const { error } = await serviceClient.from('offers').insert(newOfferRows);
+        if (error) throw error;
+      }
 
-      for (const stale of staleOffers || []) {
-        if (!liveNames.includes(String(stale.g2bulk_catalogue_name))) {
-          await serviceClient.from('offers').update({ active: false }).eq('id', stale.id);
-        }
+      for (let i = 0; i < offerUpdateTasks.length; i += 10) {
+        const chunk = offerUpdateTasks.slice(i, i + 10);
+        const results = await Promise.all(
+          chunk.map((task) => updateOfferPreservingSale(serviceClient, task.id, task.row, markup, roundStep, task.existing)),
+        );
+        const firstErr = results.find(Boolean);
+        if (firstErr) throw firstErr;
+      }
+
+      const liveNameSet = new Set(liveNames);
+      const staleIds = (existingTopupOffers || [])
+        .filter((stale) => (
+          stale.catalog_source === 'g2bulk'
+          && stale.g2bulk_type === 'topup'
+          && !liveNameSet.has(String(stale.g2bulk_catalogue_name || '').trim())
+        ))
+        .map((stale) => stale.id);
+
+      if (staleIds.length > 0) {
+        await serviceClient.from('offers').update({ active: false }).in('id', staleIds);
       }
 
       return { gamesSynced, offersSynced, offersSkipped };
@@ -3542,13 +3581,17 @@ Deno.serve(async (req) => {
         giftSyncCategoryIds: Set<number>;
         includeGiftCards: boolean;
       },
+      batchOpts: { offset?: number; limit?: number } = {},
     ) {
       let gamesSynced = 0;
       let offersSynced = 0;
       let offersSkipped = 0;
       const errors: string[] = [];
 
-      const categories = await fetchSupplierList('/category', 'categories');
+      const [categories, products] = await Promise.all([
+        fetchSupplierList('/category', 'categories'),
+        fetchSupplierList('/products', 'products'),
+      ]);
       const categoryMeta = new Map<number, { title: string; image_url: string | null; description: string }>();
       for (const cat of categories) {
         const id = Number(cat.id);
@@ -3560,7 +3603,6 @@ Deno.serve(async (req) => {
         });
       }
 
-      const products = await fetchSupplierList('/products', 'products');
       const byCategory = new Map<number, { title: string; items: Json[] }>();
 
       for (const product of products) {
@@ -3574,29 +3616,79 @@ Deno.serve(async (req) => {
         byCategory.get(categoryId)!.items.push(product);
       }
 
-      const liveCategoryIds = new Set<number>();
+      const allowedEntries: Array<[number, { title: string; items: Json[] }]> = [];
+      const allLiveCategoryIds = new Set<number>();
 
       for (const [categoryId, group] of byCategory.entries()) {
+        const meta = categoryMeta.get(categoryId);
+        const title = meta?.title || group.title;
+        const uiSegment = classifyVoucherSegment(title);
+        // Accept any category the admin selected in either voucher lane so edge-case
+        // keyword differences never drop a selected redeem product.
+        const selectedDirectly = voucherFilter.accountSyncCategoryIds.has(categoryId)
+          || (voucherFilter.includeGiftCards && voucherFilter.giftSyncCategoryIds.has(categoryId));
+        const allowed = selectedDirectly || (
+          uiSegment === 'gaming_account'
+            ? voucherFilter.accountSyncCategoryIds.has(categoryId)
+            : (voucherFilter.includeGiftCards && voucherFilter.giftSyncCategoryIds.has(categoryId))
+        );
+        if (!allowed) continue;
+        allLiveCategoryIds.add(categoryId);
+        allowedEntries.push([categoryId, group]);
+      }
+
+      const totalCategories = allowedEntries.length;
+      const offset = Math.max(0, Number(batchOpts.offset) || 0);
+      const rawLimit = Number(batchOpts.limit) || 0;
+      const batchEntries = rawLimit > 0
+        ? allowedEntries.slice(offset, offset + rawLimit)
+        : allowedEntries;
+      const nextOffset = offset + batchEntries.length;
+      const vouchersDone = rawLimit <= 0 || nextOffset >= totalCategories;
+
+      const batchCategoryIds = batchEntries.map(([categoryId]) => categoryId);
+      const { data: preloadedVoucherGames } = batchCategoryIds.length > 0
+        ? await serviceClient
+          .from('games')
+          .select('id, g2bulk_source_id, slug')
+          .eq('redemption_method', 'redeem_code')
+          .in('g2bulk_source_id', batchCategoryIds)
+        : { data: [] };
+
+      const existingGameByCatId = new Map<number, string>();
+      for (const g of preloadedVoucherGames || []) {
+        const catId = Number(g.g2bulk_source_id);
+        if (Number.isFinite(catId) && !existingGameByCatId.has(catId)) {
+          existingGameByCatId.set(catId, String(g.id));
+        }
+      }
+
+      const batchProductIds = batchEntries
+        .flatMap(([, group]) => group.items.map((p) => Number(p.id)))
+        .filter((id) => Number.isFinite(id));
+
+      const existingOfferByProductId = new Map<number, Record<string, unknown>>();
+      for (let i = 0; i < batchProductIds.length; i += 200) {
+        const chunkIds = batchProductIds.slice(i, i + 200);
+        const { data: existingRows } = await serviceClient
+          .from('offers')
+          .select('id, g2bulk_product_id, is_sale, pricing_mode, pricing_margin_percent, price, image_url, sale_image_url, image_custom, sale_image_custom')
+          .in('g2bulk_product_id', chunkIds);
+        for (const row of existingRows || []) {
+          const pid = Number(row.g2bulk_product_id);
+          if (Number.isFinite(pid) && !existingOfferByProductId.has(pid)) {
+            existingOfferByProductId.set(pid, row as Record<string, unknown>);
+          }
+        }
+      }
+
+      for (const [categoryId, group] of batchEntries) {
         try {
           const meta = categoryMeta.get(categoryId);
           const title = meta?.title || group.title;
-          const uiSegment = classifyVoucherSegment(title);
-          const allowed = uiSegment === 'gaming_account'
-            ? voucherFilter.accountSyncCategoryIds.has(categoryId)
-            : (voucherFilter.includeGiftCards && voucherFilter.giftSyncCategoryIds.has(categoryId));
-          if (!allowed) continue;
-
-          liveCategoryIds.add(categoryId);
           const slug = slugify(`cards-${categoryId}-${title}`);
           const categoryImage = meta?.image_url
             || absImageUrl(group.items.find((item) => item.image_url)?.image_url as string | undefined);
-
-          const { data: existingGame } = await serviceClient
-            .from('games')
-            .select('id')
-            .eq('g2bulk_source_id', categoryId)
-            .eq('redemption_method', 'redeem_code')
-            .maybeSingle();
 
           const gameRow = {
             name_en: title,
@@ -3615,7 +3707,7 @@ Deno.serve(async (req) => {
             description_ar: meta?.description || title,
           };
 
-          let gameId = existingGame?.id as string | undefined;
+          let gameId = existingGameByCatId.get(categoryId);
           if (gameId) {
             const error = await updateGamePreservingCustomImages(serviceClient, gameId, gameRow);
             if (error) throw error;
@@ -3646,8 +3738,10 @@ Deno.serve(async (req) => {
             await maybeApplyIgdbAutoCover(serviceClient, gameId, title, igdbAutoCover);
           }
 
-          const liveProductIds: number[] = [];
+          const liveProductIdSet = new Set<number>();
           let hasInStockOffer = false;
+          const newVoucherOffers: Record<string, unknown>[] = [];
+          const updateVoucherOffers: Array<{ id: string; row: Record<string, unknown>; existing: Record<string, unknown> }> = [];
 
           for (const product of group.items) {
             const productId = Number(product.id);
@@ -3658,7 +3752,7 @@ Deno.serve(async (req) => {
               continue;
             }
 
-            liveProductIds.push(productId);
+            liveProductIdSet.add(productId);
             if (stock > 0) hasInStockOffer = true;
 
             const offerTitle = String(product.title || `Product ${productId}`);
@@ -3679,23 +3773,34 @@ Deno.serve(async (req) => {
               g2bulk_synced_at: syncNow,
             };
 
-            const { data: existingOffer } = await serviceClient
-              .from('offers')
-              .select('id')
-              .eq('g2bulk_product_id', productId)
-              .maybeSingle();
-
+            const existingOffer = existingOfferByProductId.get(productId);
             if (existingOffer?.id) {
-              const error = await updateOfferPreservingSale(serviceClient, existingOffer.id, offerRow, markup, roundStep);
-              if (error) throw error;
+              updateVoucherOffers.push({
+                id: String(existingOffer.id),
+                row: offerRow,
+                existing: existingOffer,
+              });
             } else {
-              const { error } = await serviceClient.from('offers').insert({
+              newVoucherOffers.push({
                 ...offerRow,
                 pricing_mode: 'auto',
               });
-              if (error) throw error;
             }
             offersSynced += 1;
+          }
+
+          if (newVoucherOffers.length > 0) {
+            const { error } = await serviceClient.from('offers').insert(newVoucherOffers);
+            if (error) throw error;
+          }
+
+          for (let i = 0; i < updateVoucherOffers.length; i += 10) {
+            const chunk = updateVoucherOffers.slice(i, i + 10);
+            const results = await Promise.all(
+              chunk.map((task) => updateOfferPreservingSale(serviceClient, task.id, task.row, markup, roundStep, task.existing)),
+            );
+            const firstErr = results.find(Boolean);
+            if (firstErr) throw firstErr;
           }
 
           const { data: staleOffers } = await serviceClient
@@ -3705,11 +3810,11 @@ Deno.serve(async (req) => {
             .eq('catalog_source', 'g2bulk')
             .eq('g2bulk_type', 'voucher');
 
-          for (const stale of staleOffers || []) {
-            const productId = Number(stale.g2bulk_product_id);
-            if (!liveProductIds.includes(productId)) {
-              await serviceClient.from('offers').update({ active: false }).eq('id', stale.id);
-            }
+          const staleOfferIds = (staleOffers || [])
+            .filter((stale) => !liveProductIdSet.has(Number(stale.g2bulk_product_id)))
+            .map((stale) => stale.id);
+          if (staleOfferIds.length > 0) {
+            await serviceClient.from('offers').update({ active: false }).in('id', staleOfferIds);
           }
 
           await serviceClient
@@ -3721,21 +3826,37 @@ Deno.serve(async (req) => {
         }
       }
 
-      const { data: staleVoucherGames } = await serviceClient
-        .from('games')
-        .select('id, g2bulk_source_id')
-        .eq('catalog_source', 'g2bulk')
-        .eq('redemption_method', 'redeem_code');
+      if (vouchersDone) {
+        const { data: staleVoucherGames } = await serviceClient
+          .from('games')
+          .select('id, g2bulk_source_id')
+          .eq('catalog_source', 'g2bulk')
+          .eq('redemption_method', 'redeem_code');
 
-      for (const game of staleVoucherGames || []) {
-        const sourceId = Number(game.g2bulk_source_id);
-        if (!Number.isFinite(sourceId) || !liveCategoryIds.has(sourceId)) {
-          await serviceClient.from('games').update({ active: false }).eq('id', game.id);
-          await serviceClient.from('offers').update({ active: false }).eq('game_id', game.id);
+        const staleGameIds = (staleVoucherGames || [])
+          .filter((game) => {
+            const sourceId = Number(game.g2bulk_source_id);
+            return !Number.isFinite(sourceId) || !allLiveCategoryIds.has(sourceId);
+          })
+          .map((game) => game.id);
+
+        if (staleGameIds.length > 0) {
+          await serviceClient.from('games').update({ active: false }).in('id', staleGameIds);
+          await serviceClient.from('offers').update({ active: false }).in('game_id', staleGameIds);
         }
       }
 
-      return { gamesSynced, offersSynced, offersSkipped, errors };
+      return {
+        gamesSynced,
+        offersSynced,
+        offersSkipped,
+        errors,
+        totalCategories,
+        offset,
+        limit: rawLimit,
+        nextOffset,
+        vouchersDone,
+      };
     }
 
     if (phase === 'init') {
@@ -3754,24 +3875,24 @@ Deno.serve(async (req) => {
         await legacyOffers;
       }
 
-      const pullSelection = prunePullSelectionToCatalog(
-        await loadPullSelection(serviceClient),
-        {
-          games: filterValidG2Games(await fetchG2GamesPublic()).map((g) => ({
-            code: String(g.code || '').trim(),
-          })),
-          accounts: [],
-          giftCards: [],
-        },
-      );
+      const [allValidGames, pruneSnapshot, savedPullSelection] = await Promise.all([
+        fetchG2GamesPublic().then((rows) => filterValidG2Games(rows)),
+        buildPullCatalogPruneSnapshot(),
+        loadPullSelection(serviceClient),
+      ]);
+      const pullSelection = prunePullSelectionToCatalog(savedPullSelection, pruneSnapshot);
       const selectedCodes = new Set(pullSelection.topupSyncBaseKeys);
-      const allValidGames = filterValidG2Games(await fetchG2GamesPublic());
       const validGames = selectedCodes.size > 0
         ? allValidGames.filter((game) => {
           const code = String(game.code || '').trim();
           return code && selectedCodes.has(code);
         })
         : [];
+      const includeGiftCards = body.includeGiftCards !== false;
+      const totalVoucherCategories = new Set([
+        ...pullSelection.accountSyncCategoryIds,
+        ...(includeGiftCards ? pullSelection.giftSyncCategoryIds : []),
+      ]).size;
 
       await serviceClient.from('store_settings').update({
         g2bulk_sync_state: {
@@ -3783,7 +3904,7 @@ Deno.serve(async (req) => {
             id: g.id,
           })),
           pullSelection,
-          includeGiftCards: body.includeGiftCards !== false,
+          includeGiftCards,
           startedAt: now,
         },
       }).eq('id', 1);
@@ -3793,6 +3914,7 @@ Deno.serve(async (req) => {
         phase: 'init',
         totalGames: validGames.length,
         selectedGames: validGames.length,
+        totalVoucherCategories,
         syncedAt: now,
       });
     }
@@ -3874,14 +3996,27 @@ Deno.serve(async (req) => {
       const state = settingsRow?.g2bulk_sync_state as Json | null;
       const pullSelection = normalizePullSelection(state?.pullSelection || await loadPullSelection(serviceClient));
       const includeGiftCards = state?.includeGiftCards !== false && body.includeGiftCards !== false;
-      const result = await syncVoucherCatalog(now, {
-        accountSyncCategoryIds: new Set(pullSelection.accountSyncCategoryIds),
-        giftSyncCategoryIds: new Set(pullSelection.giftSyncCategoryIds),
-        includeGiftCards,
-      });
+      const offset = Math.max(0, Number(body.offset) || 0);
+      const limit = body.limit != null
+        ? Math.min(VOUCHER_BATCH_MAX, Math.max(1, Number(body.limit) || VOUCHER_BATCH_MAX))
+        : 0;
+      const result = await syncVoucherCatalog(
+        now,
+        {
+          accountSyncCategoryIds: new Set(pullSelection.accountSyncCategoryIds),
+          giftSyncCategoryIds: new Set(pullSelection.giftSyncCategoryIds),
+          includeGiftCards,
+        },
+        { offset, limit },
+      );
       return jsonResponse({
         success: true,
         phase: 'vouchers',
+        totalCategories: result.totalCategories,
+        offset: result.offset,
+        limit: result.limit,
+        nextOffset: result.nextOffset,
+        vouchersDone: result.vouchersDone,
         gamesSynced: result.gamesSynced,
         offersSynced: result.offersSynced,
         offersSkipped: result.offersSkipped,
@@ -3924,12 +4059,26 @@ Deno.serve(async (req) => {
         ...pullSelection.giftSyncCategoryIds,
       ]);
 
-      for (const game of topupGames || []) {
-        const code = String(game.g2bulk_game_code || '').trim();
-        if (!code || !selectedCodes.has(code)) {
-          await serviceClient.from('games').update({ active: false }).eq('id', game.id);
-          await serviceClient.from('offers').update({ active: false }).eq('game_id', game.id);
-        }
+      const unselectedTopupIds = (topupGames || [])
+        .filter((game) => {
+          const code = String(game.g2bulk_game_code || '').trim();
+          return !code || !selectedCodes.has(code);
+        })
+        .map((game) => game.id);
+      if (unselectedTopupIds.length > 0) {
+        await serviceClient.from('games').update({ active: false }).in('id', unselectedTopupIds);
+        await serviceClient.from('offers').update({ active: false }).in('game_id', unselectedTopupIds);
+      }
+
+      const unselectedVoucherIds = (voucherGames || [])
+        .filter((game) => {
+          const sourceId = Number(game.g2bulk_source_id);
+          return !Number.isFinite(sourceId) || !selectedVoucherIds.has(sourceId);
+        })
+        .map((game) => game.id);
+      if (unselectedVoucherIds.length > 0) {
+        await serviceClient.from('games').update({ active: false }).in('id', unselectedVoucherIds);
+        await serviceClient.from('offers').update({ active: false }).in('game_id', unselectedVoucherIds);
       }
 
       const carouselIds: string[] = [];

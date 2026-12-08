@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import HomeGameCard from '../components/ui/HomeGameCard';
 import CatalogCategoryHeader from '../components/catalog/CatalogCategoryHeader';
@@ -6,11 +6,11 @@ import CatalogPageShell from '../components/catalog/CatalogPageShell';
 import CatalogSearchBar from '../components/catalog/CatalogSearchBar';
 import CatalogGrid from '../components/catalog/CatalogGrid';
 import {
-  countActiveOffers,
   filterVoucherGamesBySegment,
   getCatalogVoucherGames,
 } from '../lib/catalogUtils';
 import { filterGamesByQuery } from '../lib/searchUtils';
+import { formatMessage } from '../lib/i18n';
 import {
   CATALOG_NAV_ITEMS,
   getCatalogNavDesc,
@@ -21,6 +21,7 @@ import {
 } from '../lib/catalogNav';
 
 const NAV_ITEM = CATALOG_NAV_ITEMS[1];
+const PAGE_CHUNK = 36;
 
 const FILTER_OPTIONS = [
   { id: VOUCHER_FILTER_ALL, labelKey: 'voucherFilterAll' },
@@ -41,6 +42,7 @@ export default function GiftCardsView({
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const [query, setQuery] = useState('');
+  const [visibleLimit, setVisibleLimit] = useState(PAGE_CHUNK);
 
   const initialFilter = searchParams.get('filter') === VOUCHER_FILTER_PLATFORM
     ? VOUCHER_FILTER_PLATFORM
@@ -50,19 +52,39 @@ export default function GiftCardsView({
 
   const [segmentFilter, setSegmentFilter] = useState(initialFilter);
 
+  useEffect(() => {
+    setVisibleLimit(PAGE_CHUNK);
+  }, [query, segmentFilter]);
+
   const categoryLabel = getCatalogNavLabel(t, lang, NAV_ITEM);
+
+  const offerCountByGame = useMemo(() => {
+    const map = new Map();
+    for (const offer of offers) {
+      if (offer && offer.active !== false && offer.game_id) {
+        map.set(offer.game_id, (map.get(offer.game_id) || 0) + 1);
+      }
+    }
+    return map;
+  }, [offers]);
 
   const voucherGames = useMemo(() => {
     const base = getCatalogVoucherGames(games)
       .map((game) => ({
         ...game,
-        offerCount: countActiveOffers(game.id, offers),
+        offerCount: offerCountByGame.get(game.id) || 0,
       }))
       .filter((game) => game.offerCount > 0 || game.catalog_source === 'live' || isAdmin);
 
     const segmented = filterVoucherGamesBySegment(base, segmentFilter);
     return filterGamesByQuery(segmented, query);
-  }, [games, offers, isAdmin, segmentFilter, query]);
+  }, [games, offerCountByGame, isAdmin, segmentFilter, query]);
+
+  const visibleGames = useMemo(
+    () => voucherGames.slice(0, visibleLimit),
+    [voucherGames, visibleLimit],
+  );
+  const remaining = Math.max(0, voucherGames.length - visibleGames.length);
 
   return (
     <CatalogPageShell
@@ -104,7 +126,7 @@ export default function GiftCardsView({
       </div>
 
       <CatalogGrid loading={loading} count={voucherGames.length} emptyTitle={t.noGiftCards}>
-        {voucherGames.map((game) => (
+        {visibleGames.map((game) => (
           <HomeGameCard
             key={game.id}
             game={game}
@@ -117,6 +139,18 @@ export default function GiftCardsView({
           />
         ))}
       </CatalogGrid>
+
+      {remaining > 0 && (
+        <div className="mt-8 flex justify-center">
+          <button
+            type="button"
+            onClick={() => setVisibleLimit((prev) => prev + PAGE_CHUNK)}
+            className="btn btn-secondary px-6 py-2.5 text-sm"
+          >
+            {formatMessage(t.showMoreSection, { title: categoryLabel, count: remaining }) || t.showMorePlain}
+          </button>
+        </div>
+      )}
     </CatalogPageShell>
   );
 }

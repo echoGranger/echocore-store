@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Loader2, Percent, Plus, Trash2, Save, Pencil, AlertTriangle } from 'lucide-react';
+import { Loader2, Percent, Plus, Trash2, Save, Pencil, AlertTriangle, Search, X } from 'lucide-react';
 import ConfirmDialog from '../ui/ConfirmDialog';
 import { getDisplayGameForOffer } from '../../lib/gameRegions';
 import { getOfferDisplayName } from '../../lib/offerDisplay';
@@ -8,7 +8,6 @@ import {
   buildRemoveSalePayload,
   buildSaleDiscountPayload,
   formatCatalogBasePrice,
-  formatOfferPickerLabel,
   getOfferDiscount,
   getSaleOffers,
   validateSaleDiscountInputs,
@@ -33,9 +32,15 @@ export default function AdminSaleDiscountsManager({
 }) {
   const [form, setForm] = useState(EMPTY_FORM);
   const [editingOfferId, setEditingOfferId] = useState(null);
+  const [pickerQuery, setPickerQuery] = useState('');
   const [saving, setSaving] = useState(false);
   const [removingId, setRemovingId] = useState(null);
   const [lossConfirmOpen, setLossConfirmOpen] = useState(false);
+
+  const gamesById = useMemo(
+    () => new Map(games.map((g) => [g.id, g])),
+    [games],
+  );
 
   const activeOffers = useMemo(
     () => offers.filter((offer) => offer.active !== false),
@@ -44,19 +49,43 @@ export default function AdminSaleDiscountsManager({
 
   const saleOffers = useMemo(() => getSaleOffers(offers), [offers]);
 
-  const pickerOffers = useMemo(() => {
+  const pickerEntries = useMemo(() => {
+    const isAr = lang === 'ar';
     return activeOffers
       .filter((offer) => !offer.is_sale || offer.id === editingOfferId)
-      .sort((a, b) => formatOfferPickerLabel(a, games, lang, offers).localeCompare(
-        formatOfferPickerLabel(b, games, lang, offers),
-        lang === 'ar' ? 'ar' : 'en',
-      ));
-  }, [activeOffers, editingOfferId, games, lang, offers]);
+      .map((offer) => {
+        const game = gamesById.get(offer.game_id);
+        const gameName = game ? (isAr ? (game.name_ar || game.name_en) : (game.name_en || game.name_ar)) : '';
+        const offerName = isAr ? (offer.name_ar || offer.name_en) : (offer.name_en || offer.name_ar);
+        const priceNum = Number.parseFloat(offer.price);
+        const priceLabel = Number.isFinite(priceNum) ? ` — ${formatMoney(priceNum)}` : '';
+        const label = `${gameName ? `${gameName} — ` : ''}${offerName}${priceLabel}`;
+        return {
+          offer,
+          label,
+          searchText: `${gameName} ${offerName} ${offer.region || ''}`.toLowerCase(),
+        };
+      });
+  }, [activeOffers, editingOfferId, gamesById, lang]);
+
+  const filteredPickerEntries = useMemo(() => {
+    const q = pickerQuery.trim().toLowerCase();
+    const list = q
+      ? pickerEntries.filter((entry) => entry.searchText.includes(q))
+      : pickerEntries;
+    return list.slice(0, 60);
+  }, [pickerEntries, pickerQuery]);
 
   const selectedOffer = useMemo(
     () => activeOffers.find((row) => row.id === form.offerId) || null,
     [activeOffers, form.offerId],
   );
+
+  const selectedOfferLabel = useMemo(() => {
+    if (!selectedOffer) return '';
+    return pickerEntries.find((e) => e.offer.id === selectedOffer.id)?.label
+      || (lang === 'ar' ? (selectedOffer.name_ar || selectedOffer.name_en) : (selectedOffer.name_en || selectedOffer.name_ar));
+  }, [selectedOffer, pickerEntries, lang]);
 
   const previewDiscount = useMemo(() => {
     const result = validateSaleDiscountInputs(form.salePrice, form.originalPrice);
@@ -72,6 +101,7 @@ export default function AdminSaleDiscountsManager({
   const resetForm = () => {
     setForm(EMPTY_FORM);
     setEditingOfferId(null);
+    setPickerQuery('');
   };
 
   const handleOfferSelect = (offerId) => {
@@ -202,20 +232,50 @@ export default function AdminSaleDiscountsManager({
           <label className="text-xs text-[var(--text-muted)] block mb-1.5">
             {t.adminSaleDiscountPickOfferLabel}
           </label>
-          <select
-            required
-            value={form.offerId}
-            onChange={(e) => handleOfferSelect(e.target.value)}
-            className="input w-full"
-            disabled={!!editingOfferId}
-          >
-            <option value="">{t.adminSaleDiscountPickOffer}</option>
-            {pickerOffers.map((offer) => (
-              <option key={offer.id} value={offer.id}>
-                {formatOfferPickerLabel(offer, games, lang, offers)}
-              </option>
-            ))}
-          </select>
+          {selectedOffer ? (
+            <div className="flex items-center justify-between gap-2 rounded-xl border border-[var(--accent)]/40 bg-[var(--accent)]/10 px-3 py-2 text-sm">
+              <span className="truncate font-medium">{selectedOfferLabel}</span>
+              {!editingOfferId && (
+                <button
+                  type="button"
+                  onClick={() => setForm((prev) => ({ ...prev, offerId: '', originalPrice: '', salePrice: '' }))}
+                  className="p-1 rounded-lg hover:bg-[var(--bg-surface)] text-[var(--text-muted)] shrink-0"
+                  aria-label={t.clearSearch || t.cancel}
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              )}
+            </div>
+          ) : (
+            <div className="space-y-2">
+              <div className="relative">
+                <Search className="w-4 h-4 text-[var(--text-muted)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="search"
+                  value={pickerQuery}
+                  onChange={(e) => setPickerQuery(e.target.value)}
+                  placeholder={t.adminSaleDiscountPickOffer}
+                  className="input w-full pl-9 text-sm"
+                />
+              </div>
+              <div className="max-h-48 overflow-y-auto rounded-xl border border-[var(--border)] bg-[var(--bg-surface)] divide-y divide-[var(--border)]/60">
+                {filteredPickerEntries.length === 0 ? (
+                  <p className="text-xs text-[var(--text-muted)] p-3">{t.homeNoOffers || t.noResults}</p>
+                ) : (
+                  filteredPickerEntries.map(({ offer, label }) => (
+                    <button
+                      key={offer.id}
+                      type="button"
+                      onClick={() => handleOfferSelect(offer.id)}
+                      className="w-full text-start px-3 py-2 text-xs sm:text-sm hover:bg-[var(--accent)]/10 transition-colors truncate block"
+                    >
+                      {label}
+                    </button>
+                  ))
+                )}
+              </div>
+            </div>
+          )}
         </div>
 
         <div className="grid sm:grid-cols-2 gap-3">
@@ -298,9 +358,9 @@ export default function AdminSaleDiscountsManager({
         ) : (
           <div className="space-y-2">
             {saleOffers.map((offer) => {
-              const game = getDisplayGameForOffer(offer, games);
+              const game = getDisplayGameForOffer(offer, games, gamesById);
               const discount = getOfferDiscount(offer);
-              const offerName = getOfferDisplayName(offer, lang, { game, games, relatedOffers: offers });
+              const offerName = getOfferDisplayName(offer, lang, { game, games: game ? [game] : [], relatedOffers: [] });
               const gameName = game ? (lang === 'ar' ? game.name_ar : game.name_en) : '—';
               const busy = removingId === offer.id;
 

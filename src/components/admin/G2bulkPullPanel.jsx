@@ -202,6 +202,7 @@ export default function G2bulkPullPanel({
   const [voucherFilter, setVoucherFilter] = useState(VOUCHER_FILTER_ALL);
   const [selectionFilter, setSelectionFilter] = useState('all');
   const [query, setQuery] = useState('');
+  const [visibleLimit, setVisibleLimit] = useState(60);
   const [catalog, setCatalog] = useState({ games: [], accounts: [], giftCards: [] });
   const [selection, setSelection] = useState(emptySelection());
   const userEditedSelectionRef = useRef(false);
@@ -417,6 +418,16 @@ export default function G2bulkPullPanel({
     }
     return baseList;
   }, [activeTab, catalog.games, filteredVoucherItems, query, selectionFilter, selection, modeKeys]);
+
+  useEffect(() => {
+    setVisibleLimit(60);
+  }, [activeTab, voucherFilter, selectionFilter, query, open]);
+
+  const visibleItems = useMemo(
+    () => activeItems.slice(0, visibleLimit),
+    [activeItems, visibleLimit],
+  );
+  const remainingPullItems = Math.max(0, activeItems.length - visibleItems.length);
 
   const markSelectionEdited = () => {
     userEditedSelectionRef.current = true;
@@ -809,7 +820,7 @@ export default function G2bulkPullPanel({
                     </span>
                     <span className="w-9 text-center shrink-0">{t.g2bulkPullPick}</span>
                   </div>
-                  {activeItems.map((item) => {
+                  {visibleItems.map((item) => {
                     const key = getItemKey(item);
                     const selected = isSelected(item);
                     const cKey = carouselKeyForItem(item);
@@ -872,6 +883,8 @@ export default function G2bulkPullPanel({
                             <img
                               src={item.image_url}
                               alt=""
+                              loading="lazy"
+                              decoding="async"
                               draggable={false}
                               className="w-9 h-9 rounded-md object-cover bg-[var(--bg-elevated)] shrink-0"
                             />
@@ -895,6 +908,17 @@ export default function G2bulkPullPanel({
                       </div>
                     );
                   })}
+                  {remainingPullItems > 0 && (
+                    <div className="pt-2 flex justify-center">
+                      <button
+                        type="button"
+                        onClick={() => setVisibleLimit((prev) => prev + 60)}
+                        className="btn btn-secondary text-xs px-4 py-2 min-h-[40px]"
+                      >
+                        {`${t.showMorePlain || 'Show more'} (${remainingPullItems})`}
+                      </button>
+                    </div>
+                  )}
                 </div>
               )}
             </div>

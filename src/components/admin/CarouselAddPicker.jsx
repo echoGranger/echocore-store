@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { X, Search, Plus, ExternalLink, Gamepad2, Gift } from 'lucide-react';
 import Modal from '../ui/Modal';
 import {
@@ -12,6 +12,7 @@ const FILTERS = [
   { id: 'games', labelKey: 'carouselPickerGames' },
   { id: 'redeem', labelKey: 'carouselPickerRedeem' },
 ];
+const PAGE_CHUNK = 50;
 
 export default function CarouselAddPicker({
   games = [],
@@ -24,17 +25,30 @@ export default function CarouselAddPicker({
   const isAr = lang === 'ar';
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('all');
+  const [visibleLimit, setVisibleLimit] = useState(PAGE_CHUNK);
 
-  const pickableGames = useMemo(
-    () => getCarouselPickableGames(games, { kind: filter }),
-    [games, filter],
+  const allPickable = useMemo(
+    () => getCarouselPickableGames(games, { kind: 'all' }),
+    [games],
   );
 
-  const counts = useMemo(() => ({
-    all: getCarouselPickableGames(games, { kind: 'all' }).length,
-    games: getCarouselPickableGames(games, { kind: 'games' }).length,
-    redeem: getCarouselPickableGames(games, { kind: 'redeem' }).length,
-  }), [games]);
+  const counts = useMemo(() => {
+    let redeem = 0;
+    for (const game of allPickable) {
+      if (isCarouselRedeemItem(game)) redeem += 1;
+    }
+    return {
+      all: allPickable.length,
+      games: allPickable.length - redeem,
+      redeem,
+    };
+  }, [allPickable]);
+
+  const pickableGames = useMemo(() => {
+    if (filter === 'games') return allPickable.filter((game) => !isCarouselRedeemItem(game));
+    if (filter === 'redeem') return allPickable.filter((game) => isCarouselRedeemItem(game));
+    return allPickable;
+  }, [allPickable, filter]);
 
   const filteredGames = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -45,35 +59,32 @@ export default function CarouselAddPicker({
     });
   }, [pickableGames, query]);
 
+  useEffect(() => {
+    setVisibleLimit(PAGE_CHUNK);
+  }, [filter, query]);
+
+  const visibleGames = useMemo(
+    () => filteredGames.slice(0, visibleLimit),
+    [filteredGames, visibleLimit],
+  );
+  const remaining = Math.max(0, filteredGames.length - visibleGames.length);
+
   const gameName = (game) => (isAr ? game.name_ar : game.name_en) || game.name_en || game.name_ar;
 
   const filterLabel = (id) => {
-    if (id === 'all') return t.carouselPickerAll || (isAr ? 'الكل' : 'All');
-    if (id === 'games') return t.carouselPickerGames || (isAr ? 'ألعاب' : 'Games');
-    if (id === 'redeem') return t.carouselPickerRedeem || (isAr ? 'أكواد استرداد' : 'Redeem codes');
+    if (id === 'all') return t.carouselPickerAll;
+    if (id === 'games') return t.carouselPickerGames;
+    if (id === 'redeem') return t.carouselPickerRedeem;
     return id;
   };
 
   const emptyMessage = () => {
     if (pickableGames.length === 0) {
-      if (filter === 'redeem') {
-        return t.carouselPickerEmptyRedeem
-          || (isAr
-            ? 'لا توجد أكواد استرداد أخرى. أضفها من G2Bulk أو فعّلها في الكتالوج.'
-            : 'No more redeem codes available. Sync from G2Bulk or enable them in catalog.');
-      }
-      if (filter === 'games') {
-        return t.carouselPickerEmptyGames
-          || (isAr
-            ? 'لا توجد ألعاب أخرى في المتجر. أضف ألعاباً من G2Bulk أولاً.'
-            : 'No more store games available. Add games from G2Bulk first.');
-      }
-      return t.carouselPickerEmptyAll
-        || (isAr
-          ? 'لا عناصر أخرى للإضافة. أضف من G2Bulk أولاً.'
-          : 'Nothing else to add. Sync from G2Bulk first.');
+      if (filter === 'redeem') return t.carouselPickerEmptyRedeem;
+      if (filter === 'games') return t.carouselPickerEmptyGames;
+      return t.carouselPickerEmptyAll;
     }
-    return t.carouselPickerNoMatch || (isAr ? 'لا توجد نتائج مطابقة.' : 'No matching results.');
+    return t.carouselPickerNoMatch;
   };
 
   return (
@@ -89,13 +100,10 @@ export default function CarouselAddPicker({
       <div className="modal-panel__header shrink-0">
         <div className="min-w-0">
           <h2 id="carousel-add-picker-title" className="text-base font-bold truncate">
-            {t.addToCarousel || (isAr ? 'إضافة إلى الكاروسيل' : 'Add to carousel')}
+            {t.addToCarousel}
           </h2>
           <p className="text-[11px] text-[var(--text-muted)] mt-0.5">
-            {t.carouselPickerHelp
-              || (isAr
-                ? 'اختر ألعاب شحن أو أكواد استرداد من المتجر'
-                : 'Pick top-up games or redeem codes from your store')}
+            {t.carouselPickerHelp}
           </p>
         </div>
         <button type="button" onClick={onClose} className="p-2 rounded-lg hover:bg-white/5 shrink-0">
@@ -130,7 +138,7 @@ export default function CarouselAddPicker({
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder={t.search || (isAr ? 'بحث…' : 'Search…')}
+            placeholder={t.searchGamesPlaceholder}
             className="input w-full pl-9 min-h-[40px] text-left"
             dir="ltr"
           />
@@ -138,12 +146,13 @@ export default function CarouselAddPicker({
       </div>
 
       <div className="flex-1 min-h-0 overflow-y-auto px-4 py-3 space-y-2">
-        {filteredGames.length === 0 ? (
+        {visibleGames.length === 0 ? (
           <p className="text-sm text-[var(--text-muted)] text-center py-8">
             {emptyMessage()}
           </p>
         ) : (
-          filteredGames.map((game) => {
+          <>
+          {visibleGames.map((game) => {
             const thumbSrc = resolveCarouselLogo(game, games);
             const isRedeem = isCarouselRedeemItem(game);
             return (
@@ -155,6 +164,8 @@ export default function CarouselAddPicker({
                   <img
                     src={thumbSrc}
                     alt=""
+                    loading="lazy"
+                    decoding="async"
                     className="w-9 h-9 object-contain rounded shrink-0"
                   />
                 ) : (
@@ -169,12 +180,12 @@ export default function CarouselAddPicker({
                     {isRedeem ? (
                       <>
                         <Gift className="w-3 h-3" />
-                        {t.carouselPickerRedeemBadge || (isAr ? 'كود استرداد' : 'Redeem')}
+                        {t.carouselPickerRedeemBadge}
                       </>
                     ) : (
                       <>
                         <Gamepad2 className="w-3 h-3" />
-                        {t.carouselPickerGameBadge || (isAr ? 'لعبة' : 'Game')}
+                        {t.carouselPickerGameBadge}
                       </>
                     )}
                   </div>
@@ -185,11 +196,23 @@ export default function CarouselAddPicker({
                   className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[var(--accent)]/30 text-[var(--accent)] text-xs font-semibold hover:bg-[var(--accent)]/10 shrink-0"
                 >
                   <Plus className="w-3.5 h-3.5" />
-                  {t.add || (isAr ? 'إضافة' : 'Add')}
+                  {t.carouselPickerAdd}
                 </button>
               </div>
             );
-          })
+          })}
+          {remaining > 0 && (
+            <div className="pt-2 flex justify-center">
+              <button
+                type="button"
+                onClick={() => setVisibleLimit((prev) => prev + PAGE_CHUNK)}
+                className="btn btn-secondary text-xs px-4 py-2"
+              >
+                {`${t.showMorePlain} (${remaining})`}
+              </button>
+            </div>
+          )}
+          </>
         )}
       </div>
 
@@ -200,7 +223,7 @@ export default function CarouselAddPicker({
           className="btn btn-secondary w-full inline-flex items-center justify-center gap-2 min-h-[44px]"
         >
           <ExternalLink className="w-4 h-4" />
-          {t.goToAddGames || (isAr ? 'إضافة ألعاب جديدة من G2Bulk' : 'Add new games from G2Bulk')}
+          {t.goToAddGames}
         </button>
       </div>
     </Modal>

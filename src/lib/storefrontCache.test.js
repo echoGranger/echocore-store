@@ -2,8 +2,10 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import {
   catalogConfigKey,
   clearStorefrontCache,
+  readCachedCatalog,
   readStorefrontCache,
   sameRows,
+  writeCachedCatalog,
   writeStorefrontCache,
 } from './storefrontCache';
 
@@ -64,6 +66,32 @@ describe('storefront cache', () => {
     expect(readStorefrontCache('a')).toBeNull();
     expect(writeStorefrontCache('a', 1)).toBe(false);
     clearStorefrontCache();
+  });
+  it('compacts null fields when an oversized catalog exceeds the cache limit', () => {
+    const games = [{ id: 'g1', name_en: 'Game', topup_notes: null }];
+    const offers = Array.from({ length: 4500 }, (_, i) => ({
+      id: `o-${i}`,
+      game_id: 'g1',
+      price: 1,
+      active: true,
+      sale_image_url: null,
+      original_price: null,
+      card_badge_en: null,
+      card_badge_ar: null,
+      instructions_en: null,
+      instructions_ar: null,
+      g2bulk_catalogue_name: null,
+      g2bulk_catalogue_id: null,
+      region: null,
+      amount: null,
+      description_en: 'Offer item description text for pack',
+      description_ar: 'Offer item description text for pack',
+    }));
+    expect(writeCachedCatalog({ games, offers, configKey: 'sync|g2bulk|{}' })).toBe(true);
+    const cached = readCachedCatalog();
+    expect(cached?.games?.length).toBe(1);
+    expect(cached?.offers?.length).toBe(4500);
+    expect(cached?.offers?.[0]?.sale_image_url).toBeUndefined();
   });
 });
 

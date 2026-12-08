@@ -145,6 +145,7 @@ export async function restoreOfferPriceSnapshot(label) {
 
 /** Keep each edge invoke under ~15s so browser fetch does not drop mid-sync. */
 const GAMES_BATCH_SIZE = 3;
+const VOUCHERS_BATCH_SIZE = 10;
 const CHECK_BATCH_SIZE = 8;
 
 function mergeCheckTotals(base, extra = {}) {
@@ -240,17 +241,36 @@ export async function syncG2bulkCatalog({
 
   if (includeVouchers) {
     checkAbort();
-    report('vouchers', { current: totalGames, total: totalGames });
-    const vouchers = await invokeG2bulk({
-      action: 'syncCatalog',
-      phase: 'vouchers',
-      includeGiftCards: includeVouchers,
-    });
-    totals.gamesSynced += vouchers.gamesSynced ?? 0;
-    totals.offersSynced += vouchers.offersSynced ?? 0;
-    totals.offersSkipped += vouchers.offersSkipped ?? 0;
-    if (vouchers.errors?.length) {
-      totals.errors.push(...vouchers.errors);
+    const totalVouchers = init.totalVoucherCategories ?? 0;
+    let voucherOffset = 0;
+    report('vouchers', { current: 0, total: totalVouchers });
+
+    while (true) {
+      checkAbort();
+      const vouchers = await invokeG2bulk({
+        action: 'syncCatalog',
+        phase: 'vouchers',
+        includeGiftCards: includeVouchers,
+        offset: voucherOffset,
+        limit: VOUCHERS_BATCH_SIZE,
+      });
+      totals.gamesSynced += vouchers.gamesSynced ?? 0;
+      totals.offersSynced += vouchers.offersSynced ?? 0;
+      totals.offersSkipped += vouchers.offersSkipped ?? 0;
+      if (vouchers.errors?.length) {
+        totals.errors.push(...vouchers.errors);
+      }
+
+      const resolvedTotal = vouchers.totalCategories ?? totalVouchers;
+      voucherOffset = vouchers.nextOffset ?? voucherOffset + VOUCHERS_BATCH_SIZE;
+      report('vouchers', {
+        current: resolvedTotal > 0 ? Math.min(voucherOffset, resolvedTotal) : 0,
+        total: resolvedTotal,
+      });
+
+      if (vouchers.vouchersDone || resolvedTotal === 0 || voucherOffset >= resolvedTotal) {
+        break;
+      }
     }
   }
 

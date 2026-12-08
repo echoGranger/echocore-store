@@ -203,6 +203,10 @@ export function collectCurrencyCandidateGames(game, games = []) {
 
 export function getScopedOffersForGame(game, games = [], relatedOffers = []) {
   if (!relatedOffers.length || !game) return relatedOffers;
+  if (!game.parent_game_id && !game.group_base_key) {
+    const direct = relatedOffers.filter((offer) => offer.game_id === game.id);
+    return direct.length > 0 ? direct : relatedOffers;
+  }
   const ids = new Set(collectCurrencyCandidateGames(game, games).map((row) => row.id));
   const scoped = relatedOffers.filter((offer) => ids.has(offer.game_id));
   return scoped.length > 0 ? scoped : relatedOffers;
@@ -225,7 +229,29 @@ export function lookupGameCurrencyLabel(game, games = [], relatedOffers = [], of
   const fromOfferCode = lookupCurrencyFromKeys(offer?.g2bulk_game_code);
   if (fromOfferCode) return fromOfferCode;
 
-  const candidates = collectCurrencyCandidateGames(game, games);
+  if (game) {
+    const directPoints = String(game.points_name || '').trim();
+    if (directPoints && !isGenericCurrencyLabel(directPoints)) return directPoints;
+
+    const directMeta = parseG2BulkGameMeta(
+      game.g2bulk_game_code || game.slug || '',
+      game.name_en || game.name_ar || '',
+    );
+    const directKeys = lookupCurrencyFromKeys(
+      game.g2bulk_game_code,
+      game.slug,
+      game.group_base_key,
+      directMeta.baseKey,
+    );
+    if (directKeys) return directKeys;
+
+    const directName = lookupCurrencyFromName(`${game.name_en || ''} ${game.name_ar || ''} ${directMeta.baseName || ''}`);
+    if (directName) return directName;
+  }
+
+  const candidates = (!game?.parent_game_id && !game?.group_base_key)
+    ? (game ? [game] : [])
+    : collectCurrencyCandidateGames(game, games);
 
   for (const row of candidates) {
     const points = String(row.points_name || '').trim();

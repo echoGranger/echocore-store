@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { Tags } from 'lucide-react';
 import SaleOfferCard from '../components/ui/SaleOfferCard';
 import CatalogGrid from '../components/catalog/CatalogGrid';
@@ -19,7 +19,8 @@ export default function SaleOffersView({
   isAdmin = false,
 }) {
   const handleAddToCart = onAddToCart || addToCart;
-  const saleOffers = getSaleOffers(offers);
+  const gamesById = useMemo(() => new Map(games.map((g) => [g.id, g])), [games]);
+  const saleOffers = useMemo(() => getSaleOffers(offers), [offers]);
   const { unaffordable } = useOfferAffordability(saleOffers);
 
   return (
@@ -40,14 +41,12 @@ export default function SaleOffersView({
 
       <CatalogGrid count={saleOffers.length} emptyTitle={t.noSaleOffers} emptyIcon={Tags} variant="offers">
         {saleOffers.map((offer) => {
-          const game = getDisplayGameForOffer(offer, games);
+          const game = getDisplayGameForOffer(offer, games, gamesById);
           return (
             <SaleOfferCard
               key={offer.id}
               offer={offer}
               game={game}
-              games={games}
-              offers={offers}
               t={t}
               lang={lang}
               onSelectOffer={onSelectOffer}

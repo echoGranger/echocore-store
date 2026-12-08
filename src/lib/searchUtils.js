@@ -6,7 +6,6 @@ import {
   resolveStorefrontGame,
 } from './gameRegions';
 import {
-  countActiveOffers,
   getGiftCardGames,
   getVisibleTopupGames,
   isGamingAccountGame,
@@ -59,8 +58,14 @@ export function topupHasGiftCardAlternative(topupGame, games = [], offers = []) 
   const query = getCatalogSearchQuery(topupGame);
   if (!query.trim()) return false;
 
+  const activeOfferGameIds = new Set();
+  for (const offer of offers) {
+    if (offer && offer.active !== false && offer.game_id) {
+      activeOfferGameIds.add(offer.game_id);
+    }
+  }
   return getGiftCardGames(filterGamesByQuery(games, query))
-    .some((game) => game.id !== topupGame.id && countActiveOffers(game.id, offers) > 0);
+    .some((game) => game.id !== topupGame.id && activeOfferGameIds.has(game.id));
 }
 
 /** Voucher page: direct UID top-up results exist for the same title in global search. */
@@ -142,11 +147,13 @@ export function filterTopupGamesByQuery(games = [], query = '') {
 
 export function filterOffersByQuery(offers = [], games = [], query = '') {
   const term = normalizeSearchTerm(query);
-  const scoped = offers.filter((offer) => offerBelongsToStorefront(offer, games));
+  const storefrontIds = new Set(getAllStorefrontProducts(games).map((game) => game.id));
+  const gamesById = new Map(games.map((game) => [game.id, game]));
+  const scoped = offers.filter((offer) => offerBelongsToStorefront(offer, games, storefrontIds));
   if (!term) return scoped;
 
   return scoped.filter((offer) => {
-    const game = getDisplayGameForOffer(offer, games);
+    const game = getDisplayGameForOffer(offer, games, gamesById);
     const haystack = [
       offer.name_en,
       offer.name_ar,

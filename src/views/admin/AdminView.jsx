@@ -248,15 +248,43 @@ export default function AdminView({
 
   const [gameModal, setGameModal] = useState(null);
 
-  // Filter offers list by game
+  // Filter offers list by game & search
   const [filterGameId, setFilterGameId] = useState('');
+  const [offerSearch, setOfferSearch] = useState('');
+  const [offersVisibleLimit, setOffersVisibleLimit] = useState(40);
+
+  useEffect(() => {
+    setOffersVisibleLimit(40);
+  }, [filterGameId, offerSearch]);
 
   // Quick lookup for game names in offers list
-  const gamesMap = Object.fromEntries(games.map(g => [g.id, g]));
+  const gamesMap = useMemo(
+    () => new Map(games.map((g) => [g.id, g])),
+    [games],
+  );
 
-  const filteredOffersForList = filterGameId
-    ? offers.filter(o => o.game_id === filterGameId) 
-    : offers;
+  const filteredOffersForList = useMemo(() => {
+    const q = offerSearch.trim().toLowerCase();
+    return offers.filter((o) => {
+      if (filterGameId && o.game_id !== filterGameId) return false;
+      if (!q) return true;
+      const g = gamesMap.get(o.game_id);
+      const haystack = [
+        o.name_en,
+        o.name_ar,
+        o.region,
+        g?.name_en,
+        g?.name_ar,
+      ].filter(Boolean).join(' ').toLowerCase();
+      return haystack.includes(q);
+    });
+  }, [offers, filterGameId, offerSearch, gamesMap]);
+
+  const visibleOffersForList = useMemo(
+    () => filteredOffersForList.slice(0, offersVisibleLimit),
+    [filteredOffersForList, offersVisibleLimit],
+  );
+  const remainingOffersInList = Math.max(0, filteredOffersForList.length - visibleOffersForList.length);
 
   useEffect(() => {
     try {
@@ -713,9 +741,16 @@ export default function AdminView({
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between mb-4">
               <div className="min-w-0">
                 <span className="font-bold">{filteredOffersForList.length} {t.offersCount}</span>
-                {filterGameId && <span className="text-xs text-[var(--text-sec)] ml-2">{t.filtered}</span>}
+                {(filterGameId || offerSearch.trim()) && <span className="text-xs text-[var(--text-sec)] ml-2">{t.filtered}</span>}
               </div>
               <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full sm:w-auto">
+                <input
+                  type="search"
+                  value={offerSearch}
+                  onChange={(e) => setOfferSearch(e.target.value)}
+                  placeholder={t.searchGamesPlaceholder}
+                  className="input text-xs py-2 w-full sm:w-48 min-w-0"
+                />
                 <select 
                   value={filterGameId} 
                   onChange={e => setFilterGameId(e.target.value)}
@@ -730,9 +765,10 @@ export default function AdminView({
             </div>
 
             <div className="space-y-2 max-h-[520px] overflow-auto pr-1">
-              {filteredOffersForList.length > 0 ? (
-                filteredOffersForList.map(offer => {
-                  const game = gamesMap[offer.game_id];
+              {visibleOffersForList.length > 0 ? (
+                <>
+                {visibleOffersForList.map(offer => {
+                  const game = gamesMap.get(offer.game_id);
                   const img = offer.sale_image_url || offer.image_url;
                   return (
                     <div key={offer.id} className="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4 p-3 sm:p-4 bg-[var(--bg-primary)] rounded-2xl border border-[var(--border)] hover:border-[var(--accent)]/40 group">
@@ -740,6 +776,8 @@ export default function AdminView({
                         <img 
                           src={img} 
                           alt="" 
+                          loading="lazy"
+                          decoding="async"
                           className="w-12 h-12 object-cover rounded-xl flex-shrink-0 border border-[var(--border)]" 
                           onError={(e) => e.currentTarget.style.display = 'none'} 
                         />
@@ -783,7 +821,19 @@ export default function AdminView({
                       </div>
                     </div>
                   );
-                })
+                })}
+                {remainingOffersInList > 0 && (
+                  <div className="pt-2 flex justify-center">
+                    <button
+                      type="button"
+                      onClick={() => setOffersVisibleLimit((prev) => prev + 40)}
+                      className="btn btn-secondary text-xs px-4 py-2"
+                    >
+                      {formatMessage(t.showMoreSection, { title: t.offers || '', count: remainingOffersInList }) || t.showMorePlain}
+                    </button>
+                  </div>
+                )}
+                </>
               ) : (
                 <div className="p-8 text-center text-[var(--text-sec)]">
                   {t.noOffersYetSyncG2bulk || t.noOffersYetAddGame}

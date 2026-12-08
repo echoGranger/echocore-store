@@ -1,6 +1,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
 const GAMES_BATCH_SIZE = 3;
+const VOUCHERS_BATCH_SIZE = 10;
 const STALE_SYNC_MS = 2 * 60 * 60 * 1000;
 
 const corsHeaders = {
@@ -13,6 +14,7 @@ type SyncState = {
   in_progress: boolean;
   phase: 'games' | 'vouchers' | 'finalize';
   offset: number;
+  voucherOffset?: number;
   totalGames: number;
   includeVouchers: boolean;
   hideManual: boolean;
@@ -178,9 +180,8 @@ Deno.serve(async (req) => {
     ? pullSelection.giftSyncCategoryIds
     : (Array.isArray(pullSelection.giftCategoryIds) ? pullSelection.giftCategoryIds : []);
   const includeGiftCards = giftSyncCategoryIds.length > 0;
-  const hasPullSelection = topupSyncBaseKeys.length > 0
-    || accountSyncCategoryIds.length > 0
-    || giftSyncCategoryIds.length > 0;
+  const includeVouchers = accountSyncCategoryIds.length > 0 || includeGiftCards;
+  const hasPullSelection = topupSyncBaseKeys.length > 0 || includeVouchers;
 
   if (!state?.in_progress && !hasPullSelection) {
     return jsonResponse({ success: true, skipped: true, reason: 'no_pull_selection' });
@@ -210,8 +211,9 @@ Deno.serve(async (req) => {
         in_progress: true,
         phase: 'games',
         offset: 0,
+        voucherOffset: 0,
         totalGames: Number(init.totalGames) || 0,
-        includeVouchers: includeGiftCards,
+        includeVouchers,
         hideManual: true,
         startedAt: now.toISOString(),
         gamesSynced: 0,
@@ -268,8 +270,11 @@ Deno.serve(async (req) => {
     }
 
     if (state.phase === 'vouchers') {
+      const voucherOffset = Number(state.voucherOffset) || 0;
       const vouchers = await invokeSyncPhase(supabaseUrl, serviceRoleKey, cronSecret, 'vouchers', {
-        includeGiftCards,
+        includeGiftCards: true,
+        offset: voucherOffset,
+        limit: VOUCHERS_BATCH_SIZE,
       });
 
       state.gamesSynced += Number(vouchers.gamesSynced) || 0;
@@ -278,13 +283,22 @@ Deno.serve(async (req) => {
       if (Array.isArray(vouchers.errors)) {
         state.errors.push(...(vouchers.errors as string[]));
       }
-      state.phase = 'finalize';
+      const nextVoucherOffset = Number(vouchers.nextOffset) || (voucherOffset + VOUCHERS_BATCH_SIZE);
+      const totalCategories = Number(vouchers.totalCategories) || 0;
+      const vouchersDone = !!vouchers.vouchersDone || totalCategories === 0 || nextVoucherOffset >= totalCategories;
+
+      state.voucherOffset = nextVoucherOffset;
+      if (vouchersDone) {
+        state.phase = 'finalize';
+      }
 
       await serviceClient.from('store_settings').update({ g2bulk_sync_state: state }).eq('id', 1);
 
       return jsonResponse({
         success: true,
-        action: 'vouchers_done',
+        action: vouchersDone ? 'vouchers_done' : 'vouchers_batch',
+        voucherOffset: state.voucherOffset,
+        totalCategories,
         gamesSynced: state.gamesSynced,
         offersSynced: state.offersSynced,
       });

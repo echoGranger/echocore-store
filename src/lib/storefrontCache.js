@@ -51,6 +51,7 @@ export function writeStorefrontCache(key, data, { now = Date.now() } = {}) {
 }
 
 export function clearStorefrontCache(key) {
+  if (!key || key === 'catalog') memoCatalog = undefined;
   const storage = getStorage();
   if (!storage) return;
   try {
@@ -101,7 +102,24 @@ export function readCachedCatalog() {
   return memoCatalog;
 }
 
+function stripNullFields(row) {
+  if (!row || typeof row !== 'object') return row;
+  const out = {};
+  for (const [key, value] of Object.entries(row)) {
+    if (value !== null && value !== undefined) out[key] = value;
+  }
+  return out;
+}
+
 export function writeCachedCatalog({ games, offers, configKey }) {
   if (!Array.isArray(games) || !Array.isArray(offers) || games.length === 0) return false;
-  return writeStorefrontCache('catalog', { games, offers, configKey });
+  memoCatalog = undefined;
+  if (writeStorefrontCache('catalog', { games, offers, configKey })) return true;
+  // Large catalogs (hundreds of games + thousands of offers) can exceed MAX_ENTRY_CHARS
+  // due to repeated null columns; compact null fields so repeat visits still hydrate fast.
+  return writeStorefrontCache('catalog', {
+    games: games.map(stripNullFields),
+    offers: offers.map(stripNullFields),
+    configKey,
+  });
 }

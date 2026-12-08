@@ -2,7 +2,6 @@ import { useCallback, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Ticket, Gamepad2, Globe2 } from 'lucide-react';
 import AdminEditButton from '../admin/AdminEditButton';
-import BorderGlow from './BorderGlow';
 import { getGameCardImageUrl, presetGameCardImage } from '../../lib/gameImages';
 import { isVoucherGame } from '../../lib/catalogUtils';
 import { brandUserText } from '../../lib/branding';
@@ -70,15 +69,6 @@ export default function HomeGameCard({
   };
 
   return (
-    <BorderGlow
-      edgeSensitivity={25}
-      borderRadius={16}
-      glowRadius={30}
-      glowIntensity={0.8}
-      coneSpread={25}
-      fillOpacity={0.35}
-      className={className}
-    >
       <CardElement
         {...(teaser ? {} : { to: gamePath })}
         onClick={teaser ? undefined : handleOpen}
@@ -87,7 +77,7 @@ export default function HomeGameCard({
           teaser
             ? 'storefront-card--teaser home-game-card--teaser pointer-events-none select-none'
             : 'cursor-pointer active:scale-[0.99]'
-        }`}
+        } ${className}`.trim()}
         aria-hidden={teaser || undefined}
         tabIndex={teaser ? -1 : undefined}
       >
@@ -169,6 +159,5 @@ export default function HomeGameCard({
           )}
         </div>
       </CardElement>
-    </BorderGlow>
   );
 }

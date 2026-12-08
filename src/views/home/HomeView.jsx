@@ -13,7 +13,12 @@ import BuyAgainStrip from '../../components/home/BuyAgainStrip';
 import HomeContactFab from '../../components/home/HomeContactFab';
 import HomeExpandableGrid from '../../components/home/HomeExpandableGrid';
 import AdminAddCard from '../../components/admin/AdminAddCard';
-import { getStorefrontManualProducts } from '../../lib/gameRegions';
+import {
+  getAllStorefrontProducts,
+  getDisplayGameForOffer,
+  getStorefrontManualProducts,
+  offerBelongsToStorefront,
+} from '../../lib/gameRegions';
 import { useCategories } from '../../hooks/useCategories';
 import { useActiveEvent } from '../../hooks/useActiveEvent';
 import EventBanner from '../../components/events/EventBanner';
@@ -21,11 +26,6 @@ import EventDecor from '../../components/events/EventDecor';
 import { getEventArt, getEventOptions, orderGamesForEvent } from '../../lib/storeEvents';
 import { getCarouselGames, resolveCarouselLogo } from '../../lib/carouselUtils';
 import {
-  getDisplayGameForOffer,
-  offerBelongsToStorefront,
-} from '../../lib/gameRegions';
-import {
-  countActiveOffers,
   getCatalogVoucherGames,
   getVisibleTopupGames,
 } from '../../lib/catalogUtils';
@@ -167,6 +167,30 @@ export default function HomeView({
     return () => { cancelled = true; };
   }, []);
 
+  const gamesById = useMemo(
+    () => new Map((games || []).map((g) => [g.id, g])),
+    [games],
+  );
+
+  const storefrontGameIds = useMemo(
+    () => new Set(getAllStorefrontProducts(games).map((g) => g.id)),
+    [games],
+  );
+
+  const offersByGameId = useMemo(() => {
+    const map = new Map();
+    for (const offer of offers || []) {
+      if (!offer || offer.active === false || !offer.game_id) continue;
+      let list = map.get(offer.game_id);
+      if (!list) {
+        list = [];
+        map.set(offer.game_id, list);
+      }
+      list.push(offer);
+    }
+    return map;
+  }, [offers]);
+
   // While an event runs, the products it lists come first (the saved order is untouched).
   const topupGames = useMemo(
     () => orderGamesForEvent(getVisibleTopupGames(games, offers, { isAdmin }), storeEvent),
@@ -174,27 +198,25 @@ export default function HomeView({
   );
 
   const topupGamesWithStats = useMemo(() => topupGames.map((game) => {
-    const activeOffers = offers.filter(
-      (offer) => offer.game_id === game.id && offer.active !== false,
-    );
-    const description = getGameMarketingDescription(game, lang, games, offers, t);
+    const activeOffers = offersByGameId.get(game.id) || [];
+    const description = getGameMarketingDescription(game, lang, [game], activeOffers, t);
     return {
       ...game,
       packCount: activeOffers.length,
       marketingDescription: description,
     };
-  }), [topupGames, games, offers, lang, t]);
+  }), [topupGames, offersByGameId, lang, t]);
 
   const voucherGames = useMemo(
     () => getCatalogVoucherGames(games)
-      .map((game) => ({ ...game, offerCount: countActiveOffers(game.id, offers) }))
+      .map((game) => ({ ...game, offerCount: (offersByGameId.get(game.id) || []).length }))
       .filter((game) => game.offerCount > 0 || game.catalog_source === 'live' || isAdmin)
       .sort((a, b) => {
         const nameA = String(a.name_en || a.name_ar || '').toLowerCase();
         const nameB = String(b.name_en || b.name_ar || '').toLowerCase();
         return nameA.localeCompare(nameB);
       }),
-    [games, offers, isAdmin],
+    [games, offersByGameId, isAdmin],
   );
 
   // Products the store delivers itself: one home section per category marked "show on home",
@@ -202,11 +224,14 @@ export default function HomeView({
   const categories = useCategories();
   const storeSections = useMemo(() => {
     const products = getStorefrontManualProducts(games)
-      .map((game) => ({
-        ...game,
-        offerCount: countActiveOffers(game.id, offers),
-        marketingDescription: getGameMarketingDescription(game, lang, games, offers, t),
-      }))
+      .map((game) => {
+        const gameOffers = offersByGameId.get(game.id) || [];
+        return {
+          ...game,
+          offerCount: gameOffers.length,
+          marketingDescription: getGameMarketingDescription(game, lang, [game], gameOffers, t),
+        };
+      })
       .filter((game) => game.offerCount > 0 || isAdmin);
     if (products.length === 0) return [];
     const activeIds = new Set(categories.map((cat) => cat.id));
@@ -239,11 +264,11 @@ export default function HomeView({
       });
     }
     return sections;
-  }, [games, offers, categories, isAdmin, lang, t]);
+  }, [games, offersByGameId, categories, isAdmin, lang, t]);
 
   const offersWithGames = useMemo(
-    () => offers.filter((offer) => offerBelongsToStorefront(offer, games)),
-    [offers, games],
+    () => offers.filter((offer) => offerBelongsToStorefront(offer, games, storefrontGameIds)),
+    [offers, games, storefrontGameIds],
   );
 
   const suggestedOffersMap = useMemo(() => {
@@ -430,8 +455,8 @@ export default function HomeView({
   } = {}) => {
     const sectionTitle = getSectionLabel(section, lang);
     const visibleItems = items.filter((offer) => {
-      if (!offerBelongsToStorefront(offer, games)) return false;
-      return !!getDisplayGameForOffer(offer, games);
+      if (!offerBelongsToStorefront(offer, games, storefrontGameIds)) return false;
+      return !!getDisplayGameForOffer(offer, games, gamesById);
     });
     const showAddCard = isAdmin && onAddOffer;
 
@@ -459,7 +484,7 @@ export default function HomeView({
           />
         ) : null}
         renderItem={(offer, { isTeaser }) => {
-          const game = getDisplayGameForOffer(offer, games);
+          const game = getDisplayGameForOffer(offer, games, gamesById);
           return (
             <SaleOfferCard
               offer={offer}
@@ -587,8 +612,8 @@ export default function HomeView({
           ];
           const showVouchers = homeLane === 'vouchers';
           const laneContent = showVouchers
-            ? renderGamesExpandable({ ...giftSection, id: giftSection.id || 'gift_cards' }, voucherGames, { showAll: true, layoutId: 'dense-vouchers' })
-            : renderGamesExpandable(gamesSection, topupGamesWithStats, { showAll: true });
+            ? renderGamesExpandable({ ...giftSection, id: giftSection.id || 'gift_cards' }, voucherGames, { layoutId: 'dense' })
+            : renderGamesExpandable(gamesSection, topupGamesWithStats);
           return (
             <div className="home-section games-section home-games-section">
               <div className="home-lane-tabs" role="tablist" aria-label={t.homeLaneTabsLabel}>
@@ -617,8 +642,7 @@ export default function HomeView({
             </div>
           );
         }
-        // All games visible at once — no teaser fade, no show-more
-        const gamesContent = renderGamesExpandable(gamesSection, topupGamesWithStats, { showAll: true });
+        const gamesContent = renderGamesExpandable(gamesSection, topupGamesWithStats);
         if (!gamesContent) return null;
         return renderSectionBlock(
           gamesSection,
@@ -652,19 +676,14 @@ export default function HomeView({
 
       case 'game_picks': {
         const picked = (section.game_ids || [])
-          .map((id) => topupGamesWithStats.find((game) => game.id === id)
-            || topupGames.find((game) => game.id === id)
-            || games.find((game) => game.id === id))
+          .map((id) => gamesById.get(id))
           .filter(Boolean)
           .map((game) => {
-            if (game.packCount != null || game.offerCount != null) return game;
-            const activeOffers = offers.filter(
-              (offer) => offer.game_id === game.id && offer.active !== false,
-            );
+            const activeOffers = offersByGameId.get(game.id) || [];
             return {
               ...game,
               packCount: activeOffers.length,
-              marketingDescription: getGameMarketingDescription(game, lang, games, offers, t),
+              marketingDescription: getGameMarketingDescription(game, lang, [game], activeOffers, t),
             };
           });
         if (picked.length === 0 && !loading && !(isAdmin && onAddGame)) return null;
@@ -678,16 +697,12 @@ export default function HomeView({
 
       case 'redeem_picks': {
         const picked = (section.game_ids || [])
-          .map((id) => voucherGames.find((game) => game.id === id)
-            || games.find((game) => game.id === id && game.redemption_method === 'redeem_code'))
-          .filter(Boolean)
-          .map((game) => {
-            if (game.offerCount != null) return game;
-            return {
-              ...game,
-              offerCount: countActiveOffers(game.id, offers),
-            };
-          });
+          .map((id) => gamesById.get(id))
+          .filter((game) => game && game.redemption_method === 'redeem_code')
+          .map((game) => ({
+            ...game,
+            offerCount: (offersByGameId.get(game.id) || []).length,
+          }));
         if (picked.length === 0 && !loading) return null;
         return renderSectionBlock(
           section,

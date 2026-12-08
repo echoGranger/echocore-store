@@ -2,7 +2,6 @@ import {
   getStorefrontGames,
   getStorefrontVoucherGames,
   isStorefrontGame,
-  storefrontGameHasOffers,
 } from './gameRegions';
 import {
   CATALOG_SEGMENTS,
@@ -106,7 +105,13 @@ export function getTopupGames(games = []) {
 export function getVisibleTopupGames(games = [], offers = [], { isAdmin = false } = {}) {
   const topups = getTopupGames(games);
   if (isAdmin) return topups;
-  return topups.filter((game) => storefrontGameHasOffers(game, games, offers));
+  const gamesWithOffers = new Set();
+  for (const offer of offers) {
+    if (offer && offer.active !== false && offer.game_id) {
+      gamesWithOffers.add(offer.game_id);
+    }
+  }
+  return topups.filter((game) => gamesWithOffers.has(game.id));
 }
 
 export function countActiveOffers(gameId, offers = []) {
@@ -128,10 +133,17 @@ export function resolveOfferCatalogType(offer, games = []) {
 export function getCatalogOfferStats(offers = [], games = []) {
   let topupPacks = 0;
   let giftCodes = 0;
+  const gamesById = new Map(games.map((row) => [row.id, row]));
 
   offers.forEach((offer) => {
     if (offer.active === false) return;
-    if (resolveOfferCatalogType(offer, games) === 'gift_code') {
+    let type = 'topup';
+    if (offer.g2bulk_type === 'voucher') type = 'gift_code';
+    else if (offer.g2bulk_type !== 'topup') {
+      const game = gamesById.get(offer.game_id);
+      if (game?.redemption_method === 'redeem_code') type = 'gift_code';
+    }
+    if (type === 'gift_code') {
       giftCodes += 1;
     } else {
       topupPacks += 1;

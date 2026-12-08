@@ -1,5 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Edit } from 'lucide-react';
+import { formatMessage } from '../../lib/i18n';
 
 function matchesFilter(game, filterId) {
   switch (filterId) {
@@ -36,6 +37,11 @@ export default function AdminExistingGamesList({
   const isAr = lang === 'ar';
   const [filter, setFilter] = useState('all');
   const [search, setSearch] = useState('');
+  const [visibleLimit, setVisibleLimit] = useState(40);
+
+  useEffect(() => {
+    setVisibleLimit(40);
+  }, [filter, search]);
 
   const offerCountByGame = useMemo(() => {
     const map = new Map();
@@ -52,6 +58,12 @@ export default function AdminExistingGamesList({
       .filter((game) => matchesFilter(game, filter) && matchesSearch(game, query))
       .sort((a, b) => String(a.name_en || '').localeCompare(String(b.name_en || ''), undefined, { sensitivity: 'base' }));
   }, [games, filter, search]);
+
+  const visibleGames = useMemo(
+    () => filteredGames.slice(0, visibleLimit),
+    [filteredGames, visibleLimit],
+  );
+  const remainingGames = Math.max(0, filteredGames.length - visibleGames.length);
 
   if (games.length === 0) {
     return <div className="text-[var(--text-sec)]">{t.noGamesYet}</div>;
@@ -89,8 +101,9 @@ export default function AdminExistingGamesList({
       </div>
 
       <div className="space-y-2 max-h-[60rem] overflow-auto pr-1">
-        {filteredGames.length > 0 ? (
-          filteredGames.map((game) => {
+        {visibleGames.length > 0 ? (
+          <>
+          {visibleGames.map((game) => {
             const displayName = isAr
               ? (game.name_ar || game.name_en)
               : (game.name_en || game.name_ar);
@@ -111,6 +124,8 @@ export default function AdminExistingGamesList({
                   <img
                     src={img}
                     alt=""
+                    loading="lazy"
+                    decoding="async"
                     className="w-12 h-12 object-cover rounded-xl flex-shrink-0 border border-[var(--border)]"
                     onError={(e) => { e.currentTarget.style.display = 'none'; }}
                   />
@@ -161,7 +176,19 @@ export default function AdminExistingGamesList({
                 </div>
               </div>
             );
-          })
+          })}
+          {remainingGames > 0 && (
+            <div className="pt-2 flex justify-center">
+              <button
+                type="button"
+                onClick={() => setVisibleLimit((prev) => prev + 40)}
+                className="btn btn-secondary text-xs px-4 py-2"
+              >
+                {formatMessage(t.showMoreSection, { title: t.existingGames, count: remainingGames }) || t.showMorePlain}
+              </button>
+            </div>
+          )}
+          </>
         ) : (
           <div className="p-8 text-center text-[var(--text-sec)]">
             {t.noGamesMatchFilter}

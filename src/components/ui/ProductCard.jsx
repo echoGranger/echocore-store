@@ -1,5 +1,4 @@
 import { ShoppingCart } from 'lucide-react';
-import BorderGlow from './BorderGlow';
 import { presetImageUrl } from '../../lib/imageUtils';
 import { formatMoney } from '../../lib/i18n';
 
@@ -45,17 +44,9 @@ export default function ProductCard({
   };
 
   return (
-    <BorderGlow
-      edgeSensitivity={25}
-      borderRadius={16}
-      glowRadius={30}
-      glowIntensity={0.8}
-      coneSpread={25}
-      fillOpacity={0.35}
-    >
     <div 
       onClick={() => onSelect?.(product)}
-      className="group flex flex-col cursor-pointer h-full"
+      className="storefront-card group flex flex-col cursor-pointer h-full"
     >
       {/* Image */}
       <div className="relative h-44 w-full bg-[#02050f] overflow-hidden">
@@ -122,6 +113,5 @@ export default function ProductCard({
         </div>
       </div>
     </div>
-    </BorderGlow>
   );
 }

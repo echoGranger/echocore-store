@@ -1,14 +1,4 @@
 import { Plus } from 'lucide-react';
-import BorderGlow from '../ui/BorderGlow';
-
-const GLOW_PROPS = {
-  edgeSensitivity: 25,
-  borderRadius: 16,
-  glowRadius: 30,
-  glowIntensity: 0.8,
-  coneSpread: 25,
-  fillOpacity: 0.35,
-};
 
 function CardShell({ onClick, ariaLabel, className = '', children }) {
   return (
@@ -49,36 +39,32 @@ export default function AdminAddCard({
   className = '',
   ariaLabel = 'Add',
 }) {
-  const glowClass = `h-full ${className}`.trim();
+  const cardClass = `rounded-2xl border border-[var(--border)] bg-[var(--bg-surface)] ${className}`.trim();
 
   if (variant === 'game') {
     return (
-      <BorderGlow {...GLOW_PROPS} className={glowClass}>
-        <CardShell
-          onClick={onClick}
-          ariaLabel={ariaLabel}
-          className="games-card group relative flex h-48 sm:h-52 w-full min-w-0 cursor-pointer items-center justify-center transition-all duration-300 active:scale-[0.985] overflow-hidden"
-        >
-          <div className="absolute inset-0 bg-[var(--bg-elevated)]" />
-          <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/30 to-transparent" />
-          <PlusMark size="lg" />
-        </CardShell>
-      </BorderGlow>
+      <CardShell
+        onClick={onClick}
+        ariaLabel={ariaLabel}
+        className={`games-card group relative flex h-48 sm:h-52 w-full min-w-0 cursor-pointer items-center justify-center transition-all duration-300 active:scale-[0.985] overflow-hidden ${cardClass}`}
+      >
+        <div className="absolute inset-0 bg-[var(--bg-elevated)]" />
+        <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/30 to-transparent" />
+        <PlusMark size="lg" />
+      </CardShell>
     );
   }
 
   return (
-    <BorderGlow {...GLOW_PROPS} className={glowClass}>
-      <CardShell
-        onClick={onClick}
-        ariaLabel={ariaLabel}
-        className="group relative flex h-full min-h-[220px] w-full min-w-0 cursor-pointer items-center justify-center transition-all duration-300 active:scale-[0.99] overflow-hidden"
-      >
-        <div className="absolute inset-0 bg-[var(--bg-elevated)]" />
-        <div className="absolute inset-0 bg-gradient-to-br from-[var(--bg-elevated)] to-[var(--bg-primary)]" />
-        <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/10 to-transparent" />
-        <PlusMark />
-      </CardShell>
-    </BorderGlow>
+    <CardShell
+      onClick={onClick}
+      ariaLabel={ariaLabel}
+      className={`group relative flex h-full min-h-[220px] w-full min-w-0 cursor-pointer items-center justify-center transition-all duration-300 active:scale-[0.99] overflow-hidden ${cardClass}`}
+    >
+      <div className="absolute inset-0 bg-[var(--bg-elevated)]" />
+      <div className="absolute inset-0 bg-gradient-to-br from-[var(--bg-elevated)] to-[var(--bg-primary)]" />
+      <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/10 to-transparent" />
+      <PlusMark />
+    </CardShell>
   );
 }
