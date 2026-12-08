@@ -1,5 +1,5 @@
 import { supabase } from './supabase';
-import { applyTheme, getStoredThemeOverrides, normalizeThemeOverrides } from './theme';
+import { applyTheme, getStoredThemeOverrides, normalizeThemeOverrides, persistTheme } from './theme';
 
 // Store events: a time-boxed campaign run from Dashboard → Events. While one is live the storefront
 // shows its banner, layers its look over the saved site theme (never saved, so the look reverts by
@@ -382,10 +382,12 @@ export function applySiteTheme(overrides = null) {
   const event = getActiveEventSnapshot();
   applyEventAttributes(event);
   if (baseTheme != null) {
-    applyTheme(withEventTheme(baseTheme, event), { replace: true });
+    // Cache the saved theme only: an event look must not outlive the event.
+    applyTheme(withEventTheme(baseTheme, event), { replace: true, persist: false });
+    persistTheme(baseTheme);
   } else if (event) {
     // Before the saved theme arrives: put the look over whatever was painted from the last visit.
-    applyTheme(withEventTheme(getStoredThemeOverrides(), event), { replace: true });
+    applyTheme(withEventTheme(getStoredThemeOverrides(), event), { replace: true, persist: false });
   }
 }
 

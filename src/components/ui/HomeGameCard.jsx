@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Ticket, Gamepad2, Globe2 } from 'lucide-react';
 import AdminEditButton from '../admin/AdminEditButton';
+import ProductArt from './ProductArt';
 import { getGameCardImageUrl, presetGameCardImage } from '../../lib/gameImages';
 import { isVoucherGame } from '../../lib/catalogUtils';
 import { brandUserText } from '../../lib/branding';
@@ -82,20 +83,17 @@ export default function HomeGameCard({
         tabIndex={teaser ? -1 : undefined}
       >
         <div className="relative aspect-[16/10] sm:aspect-[4/3] overflow-hidden bg-[var(--bg-elevated)] flex-shrink-0">
-          {cardImageUrl ? (
-            <img
-              src={presetGameCardImage(cardImageUrl)}
-              alt={gameName}
-              ref={imgRef}
-              loading={priority ? 'eager' : 'lazy'}
-              fetchPriority={priority ? 'high' : undefined}
-              decoding="async"
-              onLoad={() => setImgLoaded(true)}
-              className={`home-card-img absolute inset-0 w-full h-full object-cover${imgLoaded ? ' is-loaded' : ''}`}
-            />
-          ) : (
-            <div className="absolute inset-0 bg-[var(--bg-elevated)]" />
-          )}
+          <ProductArt
+            src={cardImageUrl ? presetGameCardImage(cardImageUrl) : null}
+            name={gameName}
+            alt={gameName}
+            ref={imgRef}
+            loading={priority ? 'eager' : 'lazy'}
+            fetchPriority={priority ? 'high' : undefined}
+            decoding="async"
+            onLoad={() => setImgLoaded(true)}
+            imgClassName={`home-card-img absolute inset-0 w-full h-full object-cover${imgLoaded ? ' is-loaded' : ''}`}
+          />
           <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/10 to-transparent" />
 
           {!teaser && region && (

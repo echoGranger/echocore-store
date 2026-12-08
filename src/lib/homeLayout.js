@@ -85,6 +85,11 @@ export const HOME_SECTION_TYPES = {
 
 export const HOME_SECTION_LIMIT_MAX = 10;
 
+/** Sections that render the full home catalog grid (search, lanes, region sheet). */
+export const CATALOG_SECTION_TYPES = new Set(['games', 'gift_cards']);
+/** Sort orders the home catalog offers; the first is the default. */
+export const CATALOG_SORTS = ['featured', 'name', 'price'];
+
 /** Recommended layout for ECHOCORE (game top-up storefront). */
 export const DEFAULT_HOME_LAYOUT = [
   {
@@ -266,6 +271,12 @@ export function normalizeHomeLayout(value) {
       button_text_en: raw.button_text_en || defaults.button_text_en || '',
       button_text_ar: raw.button_text_ar || defaults.button_text_ar || '',
     });
+  });
+
+  normalized.forEach((section) => {
+    if (!CATALOG_SECTION_TYPES.has(section.type)) return;
+    section.group_regions = section.group_regions !== false;
+    section.default_sort = CATALOG_SORTS.includes(section.default_sort) ? section.default_sort : 'featured';
   });
 
   if (normalized.length === 0 || normalized.every((section) => !section.enabled)) {

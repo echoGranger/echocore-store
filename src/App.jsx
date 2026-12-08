@@ -124,6 +124,7 @@ import MobileBottomNav from './components/layout/MobileBottomNav';
 
 import AdminOfferEditModal from './components/admin/AdminOfferEditModal';
 import AdminGameEditModal from './components/admin/AdminGameEditModal';
+import TelegramInvite from './components/social/TelegramInvite';
 const AdminCarouselManager = lazy(() => import('./components/admin/AdminCarouselManager'));
 const CarouselAddPicker = lazy(() => import('./components/admin/CarouselAddPicker'));
 
@@ -1640,20 +1641,20 @@ export default function App() {
   const loadSyncedCatalog = async (catalogOnly, pullSelection = null) => {
     const pull = normalizePullSelection(pullSelection || {});
     const [gamesData, offersData] = await Promise.all([
-      fetchAllSupabaseRows(() => {
+      fetchAllSupabaseRows((selectOptions) => {
         let pageQuery = supabase
           .from('games')
-          .select('*')
+          .select('*', selectOptions)
           .eq('active', true);
         if (catalogOnly) {
           pageQuery = applyCatalogOnlyGames(pageQuery);
         }
         return pageQuery.order('created_at', { ascending: true });
       }),
-      fetchAllSupabaseRows(() => {
+      fetchAllSupabaseRows((selectOptions) => {
         let pageQuery = supabase
           .from('public_offers')
-          .select('*')
+          .select('*', selectOptions)
           .eq('active', true);
         if (catalogOnly) {
           pageQuery = applyCatalogOnlyOffers(pageQuery);
@@ -2074,6 +2075,8 @@ export default function App() {
       </motion.div>
 
       <MobileBottomNav t={t} user={user} cartCount={cart.length} />
+
+      <TelegramInvite t={t} lang={lang} />
 
       {isAdmin && adminEditOffer && (
         <AdminOfferEditModal

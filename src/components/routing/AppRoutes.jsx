@@ -168,6 +168,7 @@ export default function AppRoutes({
               reviews={reviews}
               user={user}
               onReviewSubmitted={refreshReviews}
+              onNotify={showToast}
             />
           )}
         />

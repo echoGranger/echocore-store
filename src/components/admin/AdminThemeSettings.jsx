@@ -15,6 +15,7 @@ import {
   EDITABLE_THEME_FIELDS,
   BACKGROUND_TYPES,
   applyTheme,
+  persistTheme,
   buildFullTheme,
   normalizeThemeOverrides,
   detectPresetId,
@@ -942,7 +943,7 @@ export default function AdminThemeSettings({ t = {}, lang = 'ar', onSaved }) {
     setForm((prev) => {
       const next = { ...prev, [key]: value };
       setPresetId('custom');
-      applyTheme(next, { replace: true });
+      applyTheme(next, { replace: true, persist: false }); // preview only
       return next;
     });
   };
@@ -958,7 +959,7 @@ export default function AdminThemeSettings({ t = {}, lang = 'ar', onSaved }) {
         ...preset.overrides,
       };
       setPresetId(preset.id);
-      applyTheme(next, { replace: true });
+      applyTheme(next, { replace: true, persist: false }); // preview only
       return next;
     });
   };
@@ -971,7 +972,7 @@ export default function AdminThemeSettings({ t = {}, lang = 'ar', onSaved }) {
   const handleReset = () => {
     setForm({});
     setPresetId('cyber');
-    applyTheme({}, { replace: true });
+    applyTheme({}, { replace: true, persist: false }); // preview only
   };
 
   const handleLogoCoreColorChange = (hex) => {
@@ -983,7 +984,7 @@ export default function AdminThemeSettings({ t = {}, lang = 'ar', onSaved }) {
         delete next['logo-core-color'];
       }
       setPresetId('custom');
-      applyTheme(next, { replace: true });
+      applyTheme(next, { replace: true, persist: false }); // preview only
       return next;
     });
   };
@@ -998,7 +999,7 @@ export default function AdminThemeSettings({ t = {}, lang = 'ar', onSaved }) {
         delete next['logo-bg-color'];
       }
       setPresetId('custom');
-      applyTheme(next, { replace: true });
+      applyTheme(next, { replace: true, persist: false }); // preview only
       return next;
     });
   };
@@ -1008,7 +1009,7 @@ export default function AdminThemeSettings({ t = {}, lang = 'ar', onSaved }) {
       const next = { ...prev };
       delete next['logo-url'];
       setPresetId('custom');
-      applyTheme(next, { replace: true });
+      applyTheme(next, { replace: true, persist: false }); // preview only
       return next;
     });
   };
@@ -1022,6 +1023,7 @@ export default function AdminThemeSettings({ t = {}, lang = 'ar', onSaved }) {
       const overrides = normalizeThemeOverrides(form);
       await saveStoreSettings({ ...current, theme: overrides });
       savedRef.current = overrides;
+      persistTheme(overrides);
       setSuccess(t.themeSettingsSaved);
       onSaved?.(overrides);
       setTimeout(() => setSuccess(''), 3000);

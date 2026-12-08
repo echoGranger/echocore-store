@@ -1213,6 +1213,19 @@ export function applyTheme(overrides = {}, { persist = true, replace = false } =
   return theme;
 }
 
+/**
+ * Remember the store's SAVED theme for the next first paint. Previews (admin
+ * theme editor) and event looks are applied with persist:false and never
+ * cached, so a visit never starts on a look that is not the saved one.
+ */
+export function persistTheme(overrides = {}) {
+  try {
+    localStorage.setItem(THEME_STORAGE_KEY, JSON.stringify(sanitizeThemeOverrides(overrides)));
+  } catch {
+    // ignore quota / private mode
+  }
+}
+
 export function applyCachedTheme() {
   try {
     const raw = localStorage.getItem(THEME_STORAGE_KEY);

@@ -3,11 +3,15 @@
 #
 # - Manual run (Actions → Deploy to Cloudflare → Run workflow): pick preview or production.
 # - Push to main: deploys production automatically.
+# - Daily at 03:15 UTC: redeploys production so art of newly synced products
+#   gets its small WebP copies (scripts/mirror-images.mjs runs before the build).
 name: Deploy to Cloudflare
 
 on:
   push:
     branches: ['main']
+  schedule:
+    - cron: '15 3 * * *'
   workflow_dispatch:
     inputs:
       target:
@@ -51,6 +55,14 @@ jobs:
         env:
           NODE_ENV: development
           NODE_NO_WARNINGS: '1'
+
+      # Mirrored supplier art from earlier runs: each image is converted only once.
+      - name: Restore image mirror
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: public/img/m
+          key: img-mirror-${{ github.run_id }}
+          restore-keys: img-mirror-
 
       - name: Build
         env:

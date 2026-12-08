@@ -57,3 +57,6 @@ supabase/.temp/
 # Cloudflare Workers local secrets / build output
 .dev.vars
 .wrangler/
+
+# Supplier art mirrored at build time (scripts/mirror-images.mjs)
+public/img/m/

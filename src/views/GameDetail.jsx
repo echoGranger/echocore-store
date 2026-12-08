@@ -7,6 +7,8 @@ import AdminGameEditModal from '../components/admin/AdminGameEditModal';
 import { getAdminGiftPath } from '../lib/adminRoutes';
 import AdminOfferEditModal from '../components/admin/AdminOfferEditModal';
 import CatalogHero from '../components/catalog/CatalogHero';
+import FavoriteButton from '../components/ui/FavoriteButton';
+import { useFavorites } from '../hooks/useFavorites';
 import CatalogPageShell from '../components/catalog/CatalogPageShell';
 import OfferPackCard from '../components/catalog/OfferPackCard';
 import { isGamingAccountGame, isVoucherGame } from '../lib/catalogUtils';
@@ -57,6 +59,7 @@ export default function GameDetail({
   const matchedGame = games.find((g) => (g.slug || g.id) === slug) || games.find((g) => g.id === slug);
   const storefrontGame = resolveStorefrontGame(games, matchedGame);
   const isAdmin = user?.role === 'admin';
+  const favorites = useFavorites(user);
   const isManual = isManualGame(storefrontGame);
   const isAccount = !isManual && isGamingAccountGame(storefrontGame);
   const isVoucher = !isManual && isVoucherGame(storefrontGame);
@@ -179,6 +182,15 @@ export default function GameDetail({
                 : t.redemptionBoth
           }`}
         badges={heroBadges}
+        action={(
+          <FavoriteButton
+            gameId={game.id}
+            favorites={favorites}
+            t={t}
+            onNotify={onNotify}
+            size="lg"
+          />
+        )}
       />
 
       {isManual && <ManualDeliveryInfo game={game} lang={lang} t={t} className="mb-6 sm:mb-8" />}

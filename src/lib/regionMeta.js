@@ -183,7 +183,17 @@ function extractRegionFromTrailingWords(displayName = '') {
   return null;
 }
 
+/**
+ * Supplier codes whose suffix names the wrong region. G2Bulk's `mlbb_global` is the
+ * Indonesian Mobile Legends server, not a worldwide one (confirmed by the store owner).
+ */
+const CODE_REGION_OVERRIDES = {
+  mlbb_global: { baseKey: 'mlbb', regionLabel: 'Indonesia' },
+};
+
 function stripRegionSuffixFromCode(normalizedCode = '') {
+  const override = CODE_REGION_OVERRIDES[normalizedCode.replace(/-/g, '_')];
+  if (override) return { ...override };
   const parts = normalizedCode.split(/[_-]+/).filter(Boolean);
   if (parts.length < 2) return { baseKey: normalizedCode, regionLabel: null };
 

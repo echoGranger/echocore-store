@@ -7,6 +7,7 @@ import { getGameCardImageUrl } from '../../lib/gameImages';
 import { presetImageUrl } from '../../lib/imageUtils';
 import { formatMoney } from '../../lib/i18n';
 import OfferPackLabel from '../ui/OfferPackLabel';
+import ProductArt from '../ui/ProductArt';
 
 /**
  * "Buy again" for returning customers: their latest packs, the player id each
@@ -46,11 +47,15 @@ export default function BuyAgainStrip({ user, offers = [], games = [], t = {}, l
           const playerId = playerServer ? `${playerUid} (${playerServer})` : playerUid;
           return (
             <li key={offer.id} className="buy-again__item">
-              {image ? (
-                <img src={presetImageUrl(image, 'thumb')} alt="" className="buy-again__thumb" loading="lazy" />
-              ) : (
-                <span className="buy-again__thumb" aria-hidden="true" />
-              )}
+              <span className="buy-again__thumb relative overflow-hidden">
+                <ProductArt
+                  src={image ? presetImageUrl(image, 'thumb') : null}
+                  name={isAr ? game.name_ar : game.name_en}
+                  variant="thumb"
+                  imgClassName="absolute inset-0 w-full h-full object-cover"
+                  loading="lazy"
+                />
+              </span>
               <div className="min-w-0 flex-1">
                 <p className="text-[11px] text-[var(--text-muted)] truncate">{isAr ? game.name_ar : game.name_en}</p>
                 <OfferPackLabel as="p" className="text-sm font-semibold text-[var(--text-primary)] truncate">

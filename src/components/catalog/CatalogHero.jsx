@@ -1,5 +1,5 @@
 import { presetImageUrl } from '../../lib/imageUtils';
-import { localizeImageUrl } from '../../lib/localImages';
+import ProductArt from '../ui/ProductArt';
 
 export default function CatalogHero({
   imageUrl,
@@ -9,30 +9,29 @@ export default function CatalogHero({
   meta,
   badges = [],
   compact = false,
+  action = null,
 }) {
   const heightClass = compact ? 'h-48 sm:h-56 md:h-64' : 'h-56 sm:h-72 md:h-80';
 
   return (
     <section className={`catalog-hero card overflow-hidden mb-6 sm:mb-8 ${compact ? 'catalog-hero--compact' : ''}`}>
       <div className={`relative ${heightClass}`}>
-        {imageUrl ? (
-          <img
-            src={presetImageUrl(imageUrl, 'heroCover')}
-            alt=""
-            loading="eager"
-            decoding="async"
-            className="absolute inset-0 w-full h-full object-cover"
-          />
-        ) : (
-          <div className="absolute inset-0 bg-[var(--bg-elevated)]" />
-        )}
+        <ProductArt
+          src={imageUrl ? presetImageUrl(imageUrl, 'heroCover') : null}
+          name={typeof title === 'string' ? title : ''}
+          variant="backdrop"
+          loading="eager"
+          decoding="async"
+          imgClassName="absolute inset-0 w-full h-full object-cover"
+        />
         <div className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/75 to-black/20" />
+        {action && <div className="catalog-hero__action">{action}</div>}
 
         <div className="absolute bottom-0 left-0 right-0 p-5 sm:p-7 md:p-8">
           <div className="flex items-end gap-4">
             {logoUrl && (
               <img
-                src={localizeImageUrl(logoUrl)}
+                src={presetImageUrl(logoUrl, 'thumb')}
                 alt=""
                 className="hidden sm:block w-14 h-14 md:w-16 md:h-16 object-contain rounded-xl bg-black/35 border border-white/10 p-1.5 shrink-0"
               />

@@ -33,6 +33,7 @@ import { isValidSaleOffer } from '../../lib/saleOffers';
 import { isDisplayableReview } from '../../lib/customerReviews';
 import { formatMessage, formatMoney } from '../../lib/i18n';
 import {
+  CATALOG_SECTION_TYPES,
   DEFAULT_HOME_LAYOUT,
   HOME_SECTION_TYPES,
   HOME_SECTION_LIMIT_MAX,
@@ -122,7 +123,39 @@ function SectionFields({
         </p>
       )}
 
-      {(type === 'sale_offers' || type === 'suggested_offers' || type === 'gift_cards') && (
+      {CATALOG_SECTION_TYPES.has(type) && (
+        <div className="space-y-3">
+          <label className="flex items-start gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={section.group_regions !== false}
+              onChange={(e) => set({ group_regions: e.target.checked })}
+              className="accent-[var(--accent)] mt-1"
+            />
+            <span>
+              {t.homeGroupRegions}
+              <span className="block text-[10px] text-[var(--text-muted)] mt-0.5">{t.homeGroupRegionsHelp}</span>
+            </span>
+          </label>
+          <div>
+            <FieldLabel>{t.homeDefaultSort}</FieldLabel>
+            <select
+              value={section.default_sort || 'featured'}
+              onChange={(e) => set({ default_sort: e.target.value })}
+              className="input text-sm !py-2 !w-auto"
+            >
+              <option value="featured">{t.catalogSortFeatured}</option>
+              <option value="name">{t.catalogSortName}</option>
+              <option value="price">{t.catalogSortPrice}</option>
+            </select>
+          </div>
+          {type === 'games' && (
+            <p className="text-[10px] text-[var(--text-muted)] leading-relaxed">{t.homeCatalogLanesHelp}</p>
+          )}
+        </div>
+      )}
+
+      {(type === 'sale_offers' || type === 'suggested_offers') && (
         <div>
           <FieldLabel>{t.homeSectionCardLimit}</FieldLabel>
           <TextInput

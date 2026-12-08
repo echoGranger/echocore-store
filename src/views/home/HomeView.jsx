@@ -1,17 +1,18 @@
 import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
-import { ArrowRight, Eye, EyeOff, Gamepad2, Ticket } from 'lucide-react';
+import { ArrowRight, Eye, EyeOff } from 'lucide-react';
 import ProductCarousel from './ProductCarousel';
 import SaleOfferCard from '../../components/ui/SaleOfferCard';
 import HomeGameCard from '../../components/ui/HomeGameCard';
 import CustomerReviewsSection from './CustomerReviewsSection';
 import SocialLinksHomeSection from '../../components/home/SocialLinksHomeSection';
-import TrustStrip from '../../components/home/TrustStrip';
 import RecentPurchasesTicker from '../../components/home/RecentPurchasesTicker';
 import BuyAgainStrip from '../../components/home/BuyAgainStrip';
 import HomeContactFab from '../../components/home/HomeContactFab';
 import HomeExpandableGrid from '../../components/home/HomeExpandableGrid';
+import HomeCatalog from '../../components/home/HomeCatalog';
+import { useFavorites } from '../../hooks/useFavorites';
 import AdminAddCard from '../../components/admin/AdminAddCard';
 import {
   getAllStorefrontProducts,
@@ -144,6 +145,7 @@ export default function HomeView({
   reviews = [],
   user = null,
   onReviewSubmitted,
+  onNotify,
 }) {
   const navigate = useNavigate();
   const storeEvent = useActiveEvent();
@@ -157,7 +159,7 @@ export default function HomeView({
       && layout.some((s) => s.type === 'gift_cards' && s.enabled),
     [layout],
   );
-  const [homeLane, setHomeLane] = useState('games');
+  const favorites = useFavorites(user);
 
   useEffect(() => {
     let cancelled = false;
@@ -196,16 +198,6 @@ export default function HomeView({
     () => orderGamesForEvent(getVisibleTopupGames(games, offers, { isAdmin }), storeEvent),
     [games, offers, isAdmin, storeEvent],
   );
-
-  const topupGamesWithStats = useMemo(() => topupGames.map((game) => {
-    const activeOffers = offersByGameId.get(game.id) || [];
-    const description = getGameMarketingDescription(game, lang, [game], activeOffers, t);
-    return {
-      ...game,
-      packCount: activeOffers.length,
-      marketingDescription: description,
-    };
-  }), [topupGames, offersByGameId, lang, t]);
 
   const voucherGames = useMemo(
     () => getCatalogVoucherGames(games)
@@ -505,6 +497,25 @@ export default function HomeView({
     );
   };
 
+  const renderCatalog = (topups, vouchers, section) => (
+    <HomeCatalog
+      topupGames={topups}
+      voucherGames={vouchers}
+      groupRegions={section.group_regions !== false}
+      defaultSort={section.default_sort || 'featured'}
+      offersByGameId={offersByGameId}
+      lang={lang}
+      t={t}
+      loading={loading}
+      isAdmin={isAdmin}
+      favorites={favorites}
+      onNotify={onNotify}
+      onSelectGame={onSelectGame}
+      onEditGame={onEditGame}
+      onAddGame={onAddGame}
+    />
+  );
+
   const renderSection = (section) => {
     if (!section.enabled) return null;
 
@@ -539,7 +550,6 @@ export default function HomeView({
                 if (onSelectGame) onSelectGame(games.find((g) => g.id === item.id));
               }}
             />
-            <TrustStrip t={t} />
             <RecentPurchasesTicker t={t} lang={lang} />
             {!isAdmin && (
               <BuyAgainStrip user={user} offers={offers} games={games} t={t} lang={lang} onBuyNow={onBuyNow} />
@@ -599,61 +609,23 @@ export default function HomeView({
       }
 
       case 'games': {
+        // Every product, one tile per family (regions in a sheet). Vouchers join
+        // as a lane when the Gift cards section is on too.
         const gamesSection = {
           ...section,
           title_en: section.title_en || t.g2bulkTopupsNav || t.chooseGame,
           title_ar: section.title_ar || t.g2bulkTopupsNav || t.chooseGame,
         };
-        if (hasLaneTabs) {
-          const giftSection = layout.find((s) => s.type === 'gift_cards') || {};
-          const lanes = [
-            { id: 'games', label: t.homeLaneGames, count: topupGamesWithStats.length, Icon: Gamepad2 },
-            { id: 'vouchers', label: t.homeLaneVouchers, count: voucherGames.length, Icon: Ticket },
-          ];
-          const showVouchers = homeLane === 'vouchers';
-          const laneContent = showVouchers
-            ? renderGamesExpandable({ ...giftSection, id: giftSection.id || 'gift_cards' }, voucherGames, { layoutId: 'dense' })
-            : renderGamesExpandable(gamesSection, topupGamesWithStats);
-          return (
-            <div className="home-section games-section home-games-section">
-              <div className="home-lane-tabs" role="tablist" aria-label={t.homeLaneTabsLabel}>
-                {lanes.map((lane) => {
-                  const active = homeLane === lane.id;
-                  return (
-                    <button
-                      key={lane.id}
-                      type="button"
-                      role="tab"
-                      aria-selected={active}
-                      className={`home-lane-tab${active ? ' home-lane-tab--active' : ''}`}
-                      onClick={() => setHomeLane(lane.id)}
-                    >
-                      <lane.Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
-                      <span>{lane.label}</span>
-                      {!loading && <span className="home-lane-tab__count">{lane.count}</span>}
-                    </button>
-                  );
-                })}
-              </div>
-              {renderSectionSubtitle(showVouchers ? t.g2bulkVouchersDesc : t.g2bulkTopupsDesc)}
-              <div role="tabpanel" key={homeLane} className="animate-fade-in">
-                {laneContent}
-              </div>
-            </div>
-          );
-        }
-        const gamesContent = renderGamesExpandable(gamesSection, topupGamesWithStats);
-        if (!gamesContent) return null;
         return renderSectionBlock(
           gamesSection,
           'games',
-          t.g2bulkTopupsDesc,
-          gamesContent,
+          hasLaneTabs ? null : t.g2bulkTopupsDesc,
+          renderCatalog(topupGames, hasLaneTabs ? voucherGames : [], section),
         );
       }
 
       case 'gift_cards': {
-        if (hasLaneTabs) return null; // shown as the "Vouchers" tab of the games section
+        if (hasLaneTabs) return null; // shown as the "Vouchers" lane of the games section
         const giftSection = {
           ...section,
           title_en: section.title_en || t.g2bulkVouchersNav || t.giftCards,
@@ -663,11 +635,7 @@ export default function HomeView({
           giftSection,
           'games',
           t.g2bulkVouchersDesc,
-          renderGamesExpandable(giftSection, voucherGames, {
-            gridClassName: HOME_GRID_VOUCHER,
-            layoutId: 'voucher',
-            loadingSkeleton: voucherGridSkeleton(),
-          }),
+          renderCatalog([], voucherGames, section),
         );
       }
 

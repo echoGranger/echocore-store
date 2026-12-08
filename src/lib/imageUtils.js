@@ -1,7 +1,26 @@
 import { localizeImageUrl } from './localImages';
+import { supplierArtKey } from './supplierArt';
 
 const SUPABASE_OBJECT_PATH =
   /^(https?:\/\/[^/]+)\/storage\/v1\/object\/public\/([^/]+)\/(.+)$/;
+
+const BASE = (import.meta.env?.BASE_URL || '/').replace(/\/?$/, '/');
+/** Supplier art mirrored at build time by scripts/mirror-images.mjs (names from its manifest). */
+const MIRRORED = new Set(String(import.meta.env?.VITE_IMAGE_MIRROR || '').split(',').filter(Boolean));
+/** Slots up to this width get the 480 px copy; wider slots get the 1280 px copy. */
+const MIRROR_SMALL_MAX = 640;
+
+/**
+ * Our own small WebP copy of a supplier image (public/img/m), or null when
+ * the image was not mirrored (then the original URL is used as before).
+ */
+export function mirroredImageUrl(url, width, mirrored = MIRRORED) {
+  if (mirrored.size === 0) return null;
+  const name = supplierArtKey(url);
+  if (!name || !mirrored.has(name)) return null;
+  const size = !width || width > MIRROR_SMALL_MAX ? 'l' : 's';
+  return `${BASE}img/m/${name}-${size}.webp`;
+}
 
 /**
  * Resize/compress Supabase Storage images via the render endpoint.
@@ -11,6 +30,8 @@ export function optimizeImageUrl(rawUrl, options = {}) {
   if (!rawUrl || typeof rawUrl !== 'string') return rawUrl;
   const url = localizeImageUrl(rawUrl);
   if (url !== rawUrl) return url;
+  const mirrored = mirroredImageUrl(url, options.width);
+  if (mirrored) return mirrored;
   if (url.startsWith('data:') || url.startsWith('blob:') || url.includes('/render/image/')) {
     return url;
   }
