@@ -2,8 +2,7 @@
 # Setup: docs/cloudflare-worker.md
 #
 # - Manual run (Actions → Deploy to Cloudflare → Run workflow): pick preview or production.
-# - Push to main: deploys production only once the repo variable CLOUDFLARE_DEPLOY is "true",
-#   so nothing runs (or fails) before the Cloudflare account is ready.
+# - Push to main: deploys production automatically.
 name: Deploy to Cloudflare
 
 on:
@@ -26,7 +25,6 @@ concurrency:
 
 jobs:
   deploy:
-    if: github.event_name == 'workflow_dispatch' || vars.CLOUDFLARE_DEPLOY == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout

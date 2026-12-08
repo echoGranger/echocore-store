@@ -8,7 +8,7 @@
   "scripts": {
     "sync-orders": "node scripts/sync-stuck-orders.mjs",
     "dev": "cross-env NODE_NO_WARNINGS=1 vite",
-    "build": "vite build && node scripts/gh-pages-spa.mjs",
+    "build": "vite build",
     "lint": "eslint .",
     "test": "cross-env NODE_NO_WARNINGS=1 vitest run",
     "test:watch": "cross-env NODE_NO_WARNINGS=1 vitest",
