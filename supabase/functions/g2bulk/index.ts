@@ -380,6 +380,56 @@ async function fetchSupplierList(path: string, listKey: string, { allowEmpty = f
   return list;
 }
 
+/**
+ * In-stock product count per G2Bulk category: stock > 0 and a usable price,
+ * the same rule the voucher sync uses to keep a product visible in the store.
+ * Null when the product list can't be read, so callers show stock as unknown
+ * instead of wrongly marking everything empty.
+ */
+async function fetchCategoryStockCounts(): Promise<Map<number, number> | null> {
+  try {
+    const products = await fetchSupplierList('/products', 'products');
+    const counts = new Map<number, number>();
+    for (const product of products) {
+      const categoryId = Number(product.category_id);
+      if (!Number.isFinite(categoryId)) continue;
+      const cost = Number(product.unit_price);
+      const inStock = Number(product.stock ?? 0) > 0 && Number.isFinite(cost) && cost > 0;
+      counts.set(categoryId, (counts.get(categoryId) || 0) + (inStock ? 1 : 0));
+    }
+    return counts;
+  } catch (err) {
+    console.error('category stock unavailable', err);
+    return null;
+  }
+}
+
+/** `empty` = nothing buyable in this category right now (never true when stock is unknown). */
+function categoryStockFields(counts: Map<number, number> | null, categoryId: number) {
+  if (!counts) return { inStockCount: null, empty: false };
+  const inStockCount = counts.get(categoryId) || 0;
+  return { inStockCount, empty: inStockCount === 0 };
+}
+
+/**
+ * Admins can't newly pick an empty category. Ones already chosen stay until the
+ * admin unticks them, so a short stock-out never silently drops a choice.
+ */
+function dropNewlyChosenEmptyCategories(
+  selection: Record<string, unknown>,
+  previous: Record<string, unknown>,
+  emptyIds: Set<number>,
+) {
+  if (emptyIds.size === 0) return selection;
+  const out: Record<string, unknown> = { ...selection };
+  for (const [key, value] of Object.entries(selection)) {
+    if (!key.endsWith('CategoryIds') || !Array.isArray(value)) continue;
+    const before = new Set((Array.isArray(previous[key]) ? previous[key] as unknown[] : []).map(Number));
+    out[key] = value.filter((id) => !emptyIds.has(Number(id)) || before.has(Number(id)));
+  }
+  return out;
+}
+
 async function fetchG2GamesPublic() {
   return fetchSupplierList('/games', 'games');
 }
@@ -747,9 +797,10 @@ async function loadPullSelection(serviceClient: ReturnType<typeof createClient>)
 }
 
 async function buildPullCatalogPruneSnapshot() {
-  const [validGames, categories] = await Promise.all([
+  const [validGames, categories, stockCounts] = await Promise.all([
     fetchG2GamesPublic().then((rows) => filterValidG2Games(rows)),
     fetchSupplierList('/category', 'categories'),
+    fetchCategoryStockCounts(),
   ]);
 
   const games = validGames
@@ -781,6 +832,7 @@ async function buildPullCatalogPruneSnapshot() {
       title,
       image_url: absImageUrl(category.image_url as string | undefined),
       productCount: Number(category.product_count ?? 0),
+      ...categoryStockFields(stockCounts, categoryId),
     };
     if (segment === 'gaming_account') accounts.push(row);
     else giftCards.push(row);
@@ -4520,8 +4572,10 @@ Deno.serve(async (req) => {
     }
 
     if (subAction === 'listPullCategories') {
-      const categoriesRes = await fetch(`${G2BULK_BASE}/category`);
-      const categoriesPayload = await categoriesRes.json().catch(() => ({}));
+      const [categoriesPayload, stockCounts] = await Promise.all([
+        fetch(`${G2BULK_BASE}/category`).then((res) => res.json()).catch(() => ({})),
+        fetchCategoryStockCounts(),
+      ]);
       const categories = Array.isArray(categoriesPayload.categories) ? categoriesPayload.categories : [];
       const accounts: Json[] = [];
       const giftCards: Json[] = [];
@@ -4536,6 +4590,7 @@ Deno.serve(async (req) => {
           title,
           image_url: absImageUrl(category.image_url as string | undefined),
           productCount: Number(category.product_count ?? 0),
+          ...categoryStockFields(stockCounts, categoryId),
           synced: false,
         };
         if (segment === 'gaming_account') accounts.push(row);
@@ -4992,8 +5047,16 @@ Deno.serve(async (req) => {
       return jsonResponse({ success: false, message: 'Admin only' }, 403);
     }
 
-    const catalog = await buildPullCatalogPruneSnapshot();
-    const selection = prunePullSelectionToCatalog(normalizePullSelection({
+    const [catalog, previousSelection] = await Promise.all([
+      buildPullCatalogPruneSnapshot(),
+      loadPullSelection(serviceClient),
+    ]);
+    const emptyCategoryIds = new Set(
+      [...catalog.accounts, ...catalog.giftCards]
+        .filter((row) => row.empty)
+        .map((row) => Number(row.categoryId)),
+    );
+    const prunedSelection = prunePullSelectionToCatalog(normalizePullSelection({
       topupSyncBaseKeys: body.topupSyncBaseKeys,
       topupLiveBaseKeys: body.topupLiveBaseKeys,
       topupBaseKeys: body.topupBaseKeys,
@@ -5005,6 +5068,11 @@ Deno.serve(async (req) => {
       giftCategoryIds: body.giftCategoryIds,
       carouselBaseKeys: body.carouselBaseKeys,
     }), catalog);
+    const selection = normalizePullSelection(dropNewlyChosenEmptyCategories(
+      prunedSelection as unknown as Record<string, unknown>,
+      previousSelection as unknown as Record<string, unknown>,
+      emptyCategoryIds,
+    ));
     const catalogMode = body.catalogMode === 'live' || body.catalogMode === 'sync'
       ? body.catalogMode
       : deriveCatalogMode(selection);

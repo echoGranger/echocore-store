@@ -21,6 +21,7 @@ import {
   selectionPayloadForCatalogMode,
   selectionSetsFromPayload,
 } from '../../lib/pullCatalogUtils';
+import { formatMessage } from '../../lib/i18n';
 
 const TABS = {
   topups: 'topups',
@@ -438,7 +439,11 @@ export default function G2bulkPullPanel({
     return carouselKeyForVoucher(getItemKey(item));
   };
 
+  /** Empty at G2Bulk (nothing in stock): can't be newly picked, but can still be unticked. */
+  const isBlockedEmpty = (item) => activeTab !== TABS.topups && item.empty === true && !isSelected(item);
+
   const toggleItem = (item) => {
+    if (isBlockedEmpty(item)) return;
     markSelectionEdited();
     if (activeTab === TABS.topups) {
       const key = item.code;
@@ -834,16 +839,23 @@ export default function G2bulkPullPanel({
                       : item.voucherKind === 'gift'
                         ? t.g2bulkPullGameTag
                         : '';
+                    const isEmpty = activeTab !== TABS.topups && item.empty === true;
+                    const blocked = isBlockedEmpty(item);
+                    const stockText = activeTab !== TABS.topups && Number.isFinite(item.inStockCount)
+                      ? ` · ${formatMessage(t.g2bulkPullInStock, { count: item.inStockCount })}`
+                      : '';
                     const meta = activeTab === TABS.topups
                       ? `${item.code || ''}${inStore ? ` · ${t.g2bulkPullStoreBadge}` : ''}${inCarousel ? ` · ${t.g2bulkPullCarousel}` : ''}`
-                      : `${item.productCount || 0} ${t.g2bulkPullProducts}${voucherTag ? ` · ${voucherTag}` : ''}${inStore ? ` · ${t.g2bulkPullStoreBadge}` : ''}${inCarousel ? ` · ${t.g2bulkPullCarousel}` : ''}`;
+                      : `${item.productCount || 0} ${t.g2bulkPullProducts}${stockText}${voucherTag ? ` · ${voucherTag}` : ''}${inStore ? ` · ${t.g2bulkPullStoreBadge}` : ''}${inCarousel ? ` · ${t.g2bulkPullCarousel}` : ''}`;
 
                     return (
                       <div
                         key={String(key)}
                         role="button"
-                        tabIndex={0}
+                        tabIndex={blocked ? -1 : 0}
                         aria-pressed={selected}
+                        aria-disabled={blocked || undefined}
+                        title={isEmpty ? t.g2bulkPullEmptyHint : undefined}
                         onClick={() => toggleItem(item)}
                         onKeyDown={(e) => {
                           if (e.key === 'Enter' || e.key === ' ') {
@@ -851,7 +863,9 @@ export default function G2bulkPullPanel({
                             toggleItem(item);
                           }
                         }}
-                        className={`flex items-center gap-2 rounded-lg border px-2.5 py-1.5 min-h-[44px] transition-colors cursor-pointer touch-manipulation select-none active:scale-[0.99] ${
+                        className={`flex items-center gap-2 rounded-lg border px-2.5 py-1.5 min-h-[44px] transition-colors touch-manipulation select-none ${
+                          blocked ? 'cursor-not-allowed opacity-50' : 'cursor-pointer active:scale-[0.99]'
+                        } ${
                           selected
                             ? 'border-[var(--accent)]/35 bg-[var(--accent)]/5'
                             : inStore
@@ -894,6 +908,11 @@ export default function G2bulkPullPanel({
                           <div className="min-w-0 flex-1">
                             <div className="font-medium text-sm truncate flex items-center gap-1.5">
                               <span className="truncate">{title}</span>
+                              {isEmpty && (
+                                <span className="shrink-0 text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-red-500/15 text-red-300 border border-red-500/25">
+                                  {t.g2bulkPullEmptyBadge}
+                                </span>
+                              )}
                               {inStore && (
                                 <span className="shrink-0 text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-green-500/15 text-green-300 border border-green-500/25">
                                   {t.g2bulkPullStoreBadge}
