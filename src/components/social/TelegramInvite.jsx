@@ -1,69 +1,68 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useLocation } from 'react-router-dom';
-import { BadgePercent, BellRing, Sparkles, X } from 'lucide-react';
+import { BadgePercent, BellRing, Check, Sparkles, X } from 'lucide-react';
 import SocialLinkIcon from './SocialLinkIcon';
-import { SOCIAL_LINKS } from '../../lib/socialLinks';
+import { OFFICIAL_CHANNEL_IDS, SOCIAL_LINKS } from '../../lib/socialLinks';
 import { followUsOnLabel } from '../../lib/i18n';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
 
 /**
- * Invites shoppers to the store's Telegram channel, once they have looked around
- * for a bit. Closing it keeps it away for a week; joining keeps it away for half a year.
+ * Invites shoppers to the store's official channels (Telegram + WhatsApp).
+ * It opens shortly after every visit until the shopper taps "I've joined";
+ * "Maybe later" only hides it for the rest of this visit.
  */
-const STORAGE_KEY = 'echocore-tg-invite';
-const SNOOZE_MS = 7 * 24 * 60 * 60 * 1000;
-const JOINED_MS = 180 * 24 * 60 * 60 * 1000;
-/** Time on the site, or scrolling well into a page, before it may open. */
-const DELAY_MS = 25_000;
-/** Screens scrolled (the home grid keeps growing, so a share of the page would drift). */
-const SCROLL_SCREENS = 2;
+const JOINED_KEY = 'echocore-channels-joined';
+const LATER_KEY = 'echocore-channels-later';
+/** A short pause after opening the site, so it doesn't cover the page as it loads. */
+const DELAY_MS = 3_000;
 /** Pages where it would interrupt something: paying, signing in, admin work. */
-const QUIET_PATHS = /^\/(checkout|cart|login|register|reset|dashboard|admin|success|invoice|recharge|banned|links|telegram)/;
+const QUIET_PATHS = /^\/(checkout|cart|login|register|reset|dashboard|admin|success|invoice|recharge|banned|links|telegram|game\/[^/]+\/[^/]+\/buy|buy\/)/;
 
-function snoozedUntil() {
+function read(storage, key) {
   try {
-    return Number(localStorage.getItem(STORAGE_KEY) || 0);
+    return storage.getItem(key);
   } catch {
-    return Number.POSITIVE_INFINITY; // no storage: never nag
+    return null;
   }
 }
 
-function snooze(ms) {
+function write(storage, key, value) {
   try {
-    localStorage.setItem(STORAGE_KEY, String(Date.now() + ms));
+    storage.setItem(key, value);
   } catch {
     // ignore
   }
 }
+
+const hasJoined = () => read(window.localStorage, JOINED_KEY) === '1';
+const laterThisVisit = () => read(window.sessionStorage, LATER_KEY) === '1';
 
 export default function TelegramInvite({ t = {}, lang = 'ar' }) {
   const { pathname } = useLocation();
   const quiet = QUIET_PATHS.test(pathname);
   const [open, setOpen] = useState(false);
   const [due, setDue] = useState(false);
+  const [retry, setRetry] = useState(0);
 
-  // Arm once per visit: after the delay or a deep scroll, whichever comes first.
+  // Arm once per visit, a moment after the site opens.
   useEffect(() => {
-    if (due || snoozedUntil() > Date.now()) return undefined;
-    const arm = () => setDue(true);
-    const timer = setTimeout(arm, DELAY_MS);
-    const onScroll = () => {
-      if (window.scrollY >= window.innerHeight * SCROLL_SCREENS) arm();
-    };
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => {
-      clearTimeout(timer);
-      window.removeEventListener('scroll', onScroll);
-    };
+    if (due || hasJoined() || laterThisVisit()) return undefined;
+    const timer = setTimeout(() => setDue(true), DELAY_MS);
+    return () => clearTimeout(timer);
   }, [due]);
 
   // Open on a page where it does not get in the way, and not over another dialog.
   useEffect(() => {
-    if (!due || open || quiet) return;
-    if (document.querySelector('[aria-modal="true"]')) return;
-    setOpen(true);
-  }, [due, open, quiet]);
+    if (!due || open || quiet) return undefined;
+    if (!document.querySelector('[aria-modal="true"]')) {
+      setOpen(true);
+      return undefined;
+    }
+    // Another dialog is up: try again shortly.
+    const timer = setTimeout(() => setRetry((n) => n + 1), 1500);
+    return () => clearTimeout(timer);
+  }, [due, open, quiet, retry]);
 
   if (!open) return null;
   return (
@@ -71,12 +70,12 @@ export default function TelegramInvite({ t = {}, lang = 'ar' }) {
       t={t}
       lang={lang}
       onClose={() => {
-        snooze(SNOOZE_MS);
+        write(window.sessionStorage, LATER_KEY, '1');
         setDue(false);
         setOpen(false);
       }}
-      onJoin={() => {
-        snooze(JOINED_MS);
+      onJoined={() => {
+        write(window.localStorage, JOINED_KEY, '1');
         setDue(false);
         setOpen(false);
       }}
@@ -84,19 +83,24 @@ export default function TelegramInvite({ t = {}, lang = 'ar' }) {
   );
 }
 
-function InviteDialog({ t, lang, onClose, onJoin }) {
-  const joinRef = useRef(null);
+function InviteDialog({ t, lang, onClose, onJoined }) {
+  const firstRef = useRef(null);
+  const [tapped, setTapped] = useState({});
   useBodyScrollLock(true);
   useEffect(() => {
-    joinRef.current?.focus({ preventScroll: true });
+    firstRef.current?.focus({ preventScroll: true });
     const onKey = (event) => { if (event.key === 'Escape') onClose(); };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
 
-  const telegram = SOCIAL_LINKS.find((link) => link.id === 'telegram');
-  const others = SOCIAL_LINKS.filter((link) => link.id !== 'telegram');
-  if (!telegram) return null;
+  const channels = OFFICIAL_CHANNEL_IDS
+    .map((id) => SOCIAL_LINKS.find((link) => link.id === id))
+    .filter(Boolean);
+  const others = SOCIAL_LINKS.filter((link) => !OFFICIAL_CHANNEL_IDS.includes(link.id));
+  if (channels.length === 0) return null;
+  const joinLabel = { telegram: t.tgInviteJoinTelegram, whatsapp: t.tgInviteJoinWhatsapp };
+  const anyTapped = Object.keys(tapped).length > 0;
 
   const perks = [
     { icon: BadgePercent, text: t.tgInvitePerkDeals },
@@ -118,14 +122,16 @@ function InviteDialog({ t, lang, onClose, onJoin }) {
           <X className="w-4 h-4" aria-hidden="true" />
         </button>
 
-        <div className="tg-invite__hero" aria-hidden="true">
+        <div className="tg-invite__hero tg-invite__hero--pair" aria-hidden="true">
           <span className="tg-invite__orbit" />
-          <span className="tg-invite__badge">
-            <SocialLinkIcon id="telegram" className="w-8 h-8" />
-          </span>
+          {channels.map((link) => (
+            <span key={link.id} className={`tg-invite__badge tg-invite__badge--${link.id}`}>
+              <SocialLinkIcon id={link.id} className="w-7 h-7" />
+            </span>
+          ))}
         </div>
 
-        <p className="tg-invite__eyebrow"><bdi dir="ltr">{telegram.handle}</bdi></p>
+        <p className="tg-invite__eyebrow">{t.tgInviteOfficial}</p>
         <h2 id="tg-invite-title" className="tg-invite__title">{t.tgInviteTitle}</h2>
         <p id="tg-invite-lead" className="tg-invite__lead">{t.tgInviteLead}</p>
 
@@ -138,17 +144,32 @@ function InviteDialog({ t, lang, onClose, onJoin }) {
           ))}
         </ul>
 
-        <a
-          ref={joinRef}
-          href={telegram.href}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="tg-invite__join"
-          onClick={onJoin}
+        <div className="tg-invite__joins">
+          {channels.map((link, index) => (
+            <a
+              key={link.id}
+              ref={index === 0 ? firstRef : undefined}
+              href={link.href}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={`tg-invite__join tg-invite__join--${link.id}`}
+              onClick={() => setTapped((prev) => ({ ...prev, [link.id]: true }))}
+            >
+              <SocialLinkIcon id={link.id} className="w-5 h-5" />
+              {joinLabel[link.id] || link.platform}
+              {tapped[link.id] && <Check className="w-4 h-4" aria-hidden="true" />}
+            </a>
+          ))}
+        </div>
+
+        <button
+          type="button"
+          className={`tg-invite__joined${anyTapped ? ' is-ready' : ''}`}
+          onClick={onJoined}
         >
-          <SocialLinkIcon id="telegram" className="w-5 h-5" />
-          {t.tgInviteJoin}
-        </a>
+          {t.tgInviteJoined}
+        </button>
+        <p className="tg-invite__hint">{t.tgInviteJoinedHint}</p>
 
         {others.length > 0 && (
           <div className="tg-invite__more">

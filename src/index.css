@@ -11658,6 +11658,43 @@ html :is(a, button, input, select, textarea, summary, [role='button'], [role='ta
 }
 .tg-invite__later:hover { color: var(--text-primary); }
 
+/* Two official channels: paired badges, stacked join buttons, explicit "I've joined". */
+.tg-invite__hero--pair { display: flex; align-items: center; justify-content: center; width: 8rem; height: 5rem; }
+.tg-invite__hero--pair .tg-invite__orbit { border-color: color-mix(in srgb, #25d366 30%, color-mix(in srgb, var(--tg) 45%, transparent)); }
+.tg-invite__hero--pair .tg-invite__badge { position: relative; z-index: 1; }
+.tg-invite__hero--pair .tg-invite__badge--telegram { z-index: 2; }
+.tg-invite__hero--pair .tg-invite__badge { width: 3.4rem; height: 3.4rem; }
+.tg-invite__hero--pair .tg-invite__badge + .tg-invite__badge { margin-inline-start: -0.7rem; }
+.tg-invite__badge--whatsapp {
+  background: linear-gradient(145deg, #3ee07b, #1fae52);
+  box-shadow: 0 10px 28px color-mix(in srgb, #25d366 40%, transparent), inset 0 1px 0 rgb(255 255 255 / 0.35);
+}
+.tg-invite__badge--whatsapp svg { transform: none; }
+.tg-invite__joins { display: grid; gap: 0.55rem; }
+@media (min-width: 420px) { .tg-invite__joins { grid-template-columns: 1fr 1fr; } }
+.tg-invite__joins .tg-invite__join { font-size: 0.92rem; padding-inline: 0.75rem; }
+.tg-invite__join--whatsapp {
+  background: linear-gradient(180deg, #34d872, #1fae52);
+  box-shadow: 0 8px 22px color-mix(in srgb, #25d366 34%, transparent), inset 0 1px 0 rgb(255 255 255 / 0.25);
+}
+.tg-invite__join--whatsapp:focus-visible { outline-color: #25d366; }
+.tg-invite__joined {
+  display: block; width: 100%; margin-top: 0.7rem; padding: 0.75rem 1rem; border-radius: 14px;
+  font-size: 0.95rem; font-weight: 800; color: var(--text-primary);
+  background: var(--bg-elevated); border: 1px solid var(--border);
+  transition: background 0.2s, border-color 0.2s, color 0.2s, transform 0.15s;
+}
+.tg-invite__joined:hover { border-color: var(--border-strong); }
+.tg-invite__joined:active { transform: scale(0.99); }
+.tg-invite__joined.is-ready {
+  color: var(--success); border-color: color-mix(in srgb, var(--success) 55%, transparent);
+  background: color-mix(in srgb, var(--success) 12%, transparent);
+  animation: tg-invite-ready 0.5s ease-out;
+}
+.tg-invite__hint { margin-top: 0.45rem; text-align: center; font-size: 0.72rem; color: var(--text-muted); line-height: 1.5; }
+@keyframes tg-invite-ready { 0% { transform: scale(0.97); } 60% { transform: scale(1.02); } 100% { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .tg-invite__joined.is-ready { animation: none; } }
+
 @keyframes tg-invite-rise { from { transform: translateY(32px); opacity: 0; } }
 @keyframes tg-invite-pulse {
   0%, 100% { transform: scale(1); opacity: 1; }

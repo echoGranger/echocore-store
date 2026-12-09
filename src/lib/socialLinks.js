@@ -29,7 +29,17 @@ export const SOCIAL_LINKS = [
     href: 'https://t.me/kiritostore412',
     accent: '#26A5E4',
   },
+  {
+    id: 'whatsapp',
+    platform: 'WhatsApp',
+    handle: 'ECHOCORE Store',
+    href: 'https://whatsapp.com/channel/0029Vb6MhA87IUYY7yVezy0O',
+    accent: '#25D366',
+  },
 ];
+
+/** Official channels shown in the join popup, in order. */
+export const OFFICIAL_CHANNEL_IDS = ['telegram', 'whatsapp'];
 
 const STORE_CONTACT_LINK_IDS = ['instagram', 'telegram'];
 
