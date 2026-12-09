@@ -11,72 +11,7 @@ import {
 import { Spinner } from '../routing/PageLoader';
 import { fetchStoreSettings, saveStoreSettings } from '../../lib/storeSettings';
 import { fetchSamApiSettings, saveSamApiSettings } from '../../lib/samApi';
-import { uploadImage } from '../../lib/uploadImage';
 import AdminManualBalanceCredit from './AdminManualBalanceCredit';
-
-function ManualWalletSection({
-  title,
-  help,
-  qrLabel,
-  payCodeLabel,
-  payCodeHelp,
-  payCodePlaceholder,
-  enableLabel,
-  enableHelp,
-  qrImageUrl,
-  payCode,
-  enabled,
-  uploading,
-  onQrUpload,
-  onPayCodeChange,
-  onEnabledChange,
-}) {
-  return (
-    <div className="space-y-4 p-4 rounded-xl bg-[var(--bg-primary)] border border-[var(--border)]">
-      <div>
-        <h3 className="font-bold text-sm">{title}</h3>
-        <p className="text-xs text-[var(--text-sec)] mt-1">{help}</p>
-      </div>
-      <div className="grid sm:grid-cols-2 gap-4">
-        <div>
-          <label className="text-xs text-[var(--text-muted)] block mb-1.5">{qrLabel}</label>
-          <input type="file" accept="image/*" onChange={onQrUpload} className="w-full text-sm" />
-          {uploading && <p className="text-xs text-[var(--text-muted)] mt-1">…</p>}
-          {qrImageUrl && (
-            <img
-              src={qrImageUrl}
-              alt=""
-              className="mt-3 max-w-[180px] rounded-xl border border-[var(--border)] bg-white p-2"
-            />
-          )}
-        </div>
-        <div>
-          <label className="text-xs text-[var(--text-muted)] block mb-1.5">{payCodeLabel}</label>
-          <input
-            type="text"
-            value={payCode}
-            onChange={onPayCodeChange}
-            placeholder={payCodePlaceholder}
-            className="w-full bg-[var(--bg-surface)] border border-[var(--border)] focus:border-[var(--accent)] rounded-xl px-4 py-3 font-mono text-sm outline-none"
-          />
-          <p className="text-[10px] text-[var(--text-muted)] mt-1.5">{payCodeHelp}</p>
-        </div>
-      </div>
-      <label className="flex items-center gap-3 p-3 rounded-xl bg-[var(--bg-surface)] border border-[var(--border)] cursor-pointer">
-        <input
-          type="checkbox"
-          checked={enabled}
-          onChange={onEnabledChange}
-          className="w-4 h-4 accent-[var(--accent)]"
-        />
-        <div>
-          <div className="font-semibold text-sm">{enableLabel}</div>
-          <div className="text-xs text-[var(--text-muted)]">{enableHelp}</div>
-        </div>
-      </label>
-    </div>
-  );
-}
 
 export default function AdminPaymentsSettings({ t = {}, lang = 'ar', onSaved, onNotify }) {
   const location = useLocation();
@@ -85,8 +20,6 @@ export default function AdminPaymentsSettings({ t = {}, lang = 'ar', onSaved, on
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
-  const [shamQrUploading, setShamQrUploading] = useState(false);
-  const [syriatelQrUploading, setSyriatelQrUploading] = useState(false);
 
   const [samForm, setSamForm] = useState({
     sam_api_enabled: false,
@@ -223,22 +156,6 @@ export default function AdminPaymentsSettings({ t = {}, lang = 'ar', onSaved, on
     }
   };
 
-  const handleQrUpload = async (e, field, setUploading, folder) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    setUploading(true);
-    setError('');
-    try {
-      const url = await uploadImage(file, folder);
-      if (url) setForm((p) => ({ ...p, [field]: url }));
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setUploading(false);
-      e.target.value = '';
-    }
-  };
-
   if (loading) {
     return (
       <div className="card p-10 text-center text-[var(--text-sec)]">
@@ -293,81 +210,26 @@ export default function AdminPaymentsSettings({ t = {}, lang = 'ar', onSaved, on
           />
         </div>
 
-        {!isApiMode ? (
-          <div className="space-y-4 pt-2 border-t border-[var(--border)]">
-            <p className="text-sm text-[var(--text-sec)] pt-4">{t.syriaManualPaymentsHelp}</p>
-
-            <ManualWalletSection
-              title={t.shamcashManualTitle}
-              help={t.shamcashManualHelp}
-              qrLabel={t.shamcashQrImage}
-              payCodeLabel={t.shamcashPayCodeLabel}
-              payCodeHelp={t.shamcashPayCodeHelp}
-              payCodePlaceholder={t.shamcashPayCodePlaceholder}
-              enableLabel={t.enableShamcash}
-              enableHelp={t.enableShamcashManualHelp}
-              qrImageUrl={form.shamcash_qr_image_url}
-              payCode={form.shamcash_pay_code}
-              enabled={form.shamcash_enabled}
-              uploading={shamQrUploading}
-              onQrUpload={(e) => handleQrUpload(e, 'shamcash_qr_image_url', setShamQrUploading, 'shamcash-qr')}
-              onPayCodeChange={(e) => setForm((p) => ({ ...p, shamcash_pay_code: e.target.value }))}
-              onEnabledChange={(e) => setForm((p) => ({ ...p, shamcash_enabled: e.target.checked }))}
-            />
-
-            <ManualWalletSection
-              title={t.syriatelManualTitle}
-              help={t.syriatelManualHelp}
-              qrLabel={t.syriatelQrImage}
-              payCodeLabel={t.syriatelPayCodeLabel}
-              payCodeHelp={t.syriatelPayCodeHelp}
-              payCodePlaceholder={t.syriatelPayCodePlaceholder}
-              enableLabel={t.enableSyriatel}
-              enableHelp={t.enableSyriatelManualHelp}
-              qrImageUrl={form.syriatel_qr_image_url}
-              payCode={form.syriatel_pay_code}
-              enabled={form.syriatel_enabled}
-              uploading={syriatelQrUploading}
-              onQrUpload={(e) => handleQrUpload(e, 'syriatel_qr_image_url', setSyriatelQrUploading, 'syriatel-qr')}
-              onPayCodeChange={(e) => setForm((p) => ({ ...p, syriatel_pay_code: e.target.value }))}
-              onEnabledChange={(e) => setForm((p) => ({ ...p, syriatel_enabled: e.target.checked }))}
-            />
-
-          </div>
-        ) : (
-          <div className="space-y-4">
-          <div className="rounded-xl border border-[var(--accent)]/25 bg-[var(--accent)]/5 p-4 space-y-3">
-            <p className="text-sm text-[var(--text-sec)] leading-relaxed">{t.apisPaymentsSamHint}</p>
-            <button
-              type="button"
-              onClick={() => navigate('/dashboard/apis/sam')}
-              className="btn btn-secondary text-xs py-2 px-3"
-            >
-              {t.apisOpenHub}
-            </button>
-          </div>
-
-          {/* Fallback for when the automatic provider is down: customers can still pay by sending
-              to this wallet id and confirming; an admin approves from Recharges. */}
-          <ManualWalletSection
-            title={t.shamcashFallbackTitle}
-            help={t.shamcashFallbackHelp}
-            qrLabel={t.shamcashFallbackQrLabel}
-            payCodeLabel={t.shamcashFallbackWalletIdLabel}
-            payCodeHelp={t.shamcashFallbackWalletIdHelp}
-            payCodePlaceholder={t.shamcashPayCodePlaceholder}
-            enableLabel={t.shamcashFallbackEnable}
-            enableHelp={t.shamcashFallbackEnableHelp}
-            qrImageUrl={form.shamcash_qr_image_url}
-            payCode={form.shamcash_pay_code}
-            enabled={form.shamcash_manual_fallback}
-            uploading={shamQrUploading}
-            onQrUpload={(e) => handleQrUpload(e, 'shamcash_qr_image_url', setShamQrUploading, 'shamcash-qr')}
-            onPayCodeChange={(e) => setForm((p) => ({ ...p, shamcash_pay_code: e.target.value }))}
-            onEnabledChange={(e) => setForm((p) => ({ ...p, shamcash_manual_fallback: e.target.checked }))}
-          />
-          </div>
-        )}
+        <div className="grid gap-3 sm:grid-cols-2">
+          <button
+            type="button"
+            onClick={() => navigate('/dashboard/apis/sam')}
+            className="text-start rounded-xl border border-[var(--border)] bg-[var(--bg-primary)] p-4 hover:border-[var(--accent)]/60 transition-colors"
+          >
+            <div className="font-bold text-sm">{t.shamCash} · Sam API</div>
+            <p className="text-xs text-[var(--text-sec)] mt-1 leading-relaxed">{isApiMode ? t.apisPaymentsSamHint : t.paymentsSamOffHint}</p>
+            <span className="inline-block mt-2 text-xs font-semibold text-[var(--accent)]">{t.apisOpenHub}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => navigate('/dashboard/apis/usdt')}
+            className="text-start rounded-xl border border-[var(--border)] bg-[var(--bg-primary)] p-4 hover:border-[var(--accent)]/60 transition-colors"
+          >
+            <div className="font-bold text-sm">{t.topupUsdtName}</div>
+            <p className="text-xs text-[var(--text-sec)] mt-1 leading-relaxed">{t.paymentsUsdtHint}</p>
+            <span className="inline-block mt-2 text-xs font-semibold text-[var(--accent)]">{t.apisOpenHub}</span>
+          </button>
+        </div>
 
         {/* Single save for both manual and API modes */}
         <div className="flex flex-wrap items-center gap-2 mt-6 pt-4 border-t border-[var(--border)]">
@@ -407,25 +269,6 @@ export default function AdminPaymentsSettings({ t = {}, lang = 'ar', onSaved, on
         className="mb-6"
       />
 
-      <div className="card p-5 sm:p-6 opacity-80">
-        <h3 className="font-bold mb-3">{t.otherPaymentMethods}</h3>
-        <div className="space-y-2 text-sm text-[var(--text-sec)]">
-          <div className="flex items-center justify-between p-3 rounded-xl bg-[var(--bg-primary)] border border-[var(--border)]">
-            <span>Binance Pay (USDT)</span>
-            <button
-              type="button"
-              onClick={() => navigate('/dashboard/apis/binance')}
-              className="text-xs px-2 py-1 rounded-full bg-[var(--bg-elevated)] text-[var(--accent)] hover:underline"
-            >
-              {t.configure || t.apisOpenHub || 'Configure'}
-            </button>
-          </div>
-          <div className="flex items-center justify-between p-3 rounded-xl bg-[var(--bg-primary)] border border-[var(--border)]">
-            <span>MasterCard / Visa</span>
-            <span className="text-xs px-2 py-1 rounded-full bg-[var(--bg-elevated)] text-[var(--text-muted)]">{t.comingSoon}</span>
-          </div>
-        </div>
-      </div>
     </div>
   );
 }

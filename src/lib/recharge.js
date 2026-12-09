@@ -79,13 +79,18 @@ export async function createRechargeRequest(amount, paymentMethod = 'ShamCash', 
   return assertRpcData(data, error);
 }
 
-/** Customer confirms they paid. Manual ShamCash passes a transaction id and/or an uploaded receipt path. */
-export async function markRechargePaymentSent(requestId, { txnRef = null, proofPath = null } = {}) {
-  const { data, error } = await supabase.rpc('mark_recharge_payment_sent', {
+/**
+ * Customer confirms they paid. Manual transfers pass proof: a transaction id / hash and/or an uploaded
+ * receipt path; USDT also passes the network it was sent on.
+ */
+export async function markRechargePaymentSent(requestId, { txnRef = null, proofPath = null, network = null } = {}) {
+  const params = {
     p_request_id: requestId,
     p_txn_ref: txnRef || null,
     p_proof_path: proofPath || null,
-  });
+  };
+  if (network) params.p_network = network;
+  const { data, error } = await supabase.rpc('mark_recharge_payment_sent', params);
   return assertRpcData(data, error);
 }
 

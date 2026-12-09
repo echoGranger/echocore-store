@@ -365,6 +365,9 @@ export default function AppRoutes({
                 paymentConfig={paymentConfig}
                 onNotify={showToast}
                 partnerTier={_partnerTier}
+                onRechargePaid={handleRechargeApproved}
+                onRefreshPaymentConfig={refreshPaymentConfig}
+                siteStatus={siteStatus}
               />
             </ProtectedRoute>
           )}
@@ -509,6 +512,8 @@ export default function AppRoutes({
                 paymentConfig={paymentConfig}
                 onNotify={showToast}
                 siteStatus={siteStatus}
+                onRechargePaid={handleRechargeApproved}
+                onRefreshPaymentConfig={refreshPaymentConfig}
               />
             </ProtectedRoute>
           )}

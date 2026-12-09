@@ -38,6 +38,8 @@ import { isInvoiceReadyForRecharge } from '../../lib/invoices';
 import { INVOICE_KIND } from '../../lib/invoiceBuilder';
 import { getAdminUserWalletFlowPath } from '../../lib/adminRoutes';
 import { getProfileUsername } from '../../lib/username';
+import { getOrderPaymentMethodLabel, isManualApprovalMethod } from '../../lib/paymentMethods';
+import UsdtTxnLink from './UsdtTxnLink';
 
 const PAGE_SIZE = 25;
 
@@ -86,10 +88,7 @@ function sypPaidAmount(req) {
 }
 
 function getPaymentMethodLabel(method, t) {
-  if (method === 'ShamCashManual') return t.shamcashManualMethod || 'ShamCash (manual)';
-  if (method === 'ShamCash') return t.shamCash || 'ShamCash';
-  if (method === 'SyriatelCash') return t.syriatelCash || 'Syriatel Cash';
-  return method || '—';
+  return getOrderPaymentMethodLabel(method, t);
 }
 
 function RechargeStatusBadge({ displayStatus, t }) {
@@ -596,6 +595,7 @@ export default function AdminRechargeManager({
                               </span>
                             </div>
                           )}
+                          <UsdtTxnLink req={req} t={t} />
                           {req.payment_proof_path && <ProofReceipt path={req.payment_proof_path} t={t} />}
                           <DetailRow
                             label={t.paymentMethod}
@@ -652,9 +652,11 @@ export default function AdminRechargeManager({
                             {t.adminRechargeTxnConflict}
                           </div>
                         )}
-                        {req.status === 'payment_sent' && req.payment_method === 'ShamCashManual' && (
+                        {req.status === 'payment_sent' && isManualApprovalMethod(req.payment_method) && (
                           <div className="rounded-xl border border-amber-400/30 bg-amber-500/10 px-3 py-2.5 text-xs text-amber-100 leading-relaxed">
-                            {formatMessage(t.adminRechargeVerifyHint, { reference: req.reference || '' })}
+                            {req.payment_method === 'USDT'
+                              ? t.adminRechargeVerifyUsdtHint
+                              : formatMessage(t.adminRechargeVerifyHint, { reference: req.reference || '' })}
                           </div>
                         )}
                         {renderActions(req)}

@@ -1,4 +1,4 @@
-import { isApiWalletMode } from './paymentMethods';
+import { isApiWalletMode, isManualApprovalMethod } from './paymentMethods';
 
 const SAM_INVOICE_RECOVERABLE = new Set(['expired', 'failed', 'cancelled']);
 
@@ -8,8 +8,10 @@ function hasSamInvoice(req) {
 
 /** Legacy manual flow: user marked payment sent — admin approves or rejects. */
 export function needsLegacyManualReview(req, paymentConfig = {}) {
-  if (isApiWalletMode(paymentConfig)) return false;
-  return req?.status === 'payment_sent';
+  if (req?.status !== 'payment_sent') return false;
+  // Manual USDT / manual ShamCash wait for an admin in every wallet mode.
+  if (isManualApprovalMethod(req?.payment_method)) return true;
+  return !isApiWalletMode(paymentConfig);
 }
 
 /** Sam API: customer has an active invoice window (up to ~15 minutes). */

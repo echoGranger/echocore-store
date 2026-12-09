@@ -3,7 +3,7 @@ import { motion } from 'framer-motion';
 import { Home, Gamepad2, Search, ShoppingCart, User } from 'lucide-react';
 
 /** Paths where the storefront bottom nav must stay out of the way. */
-const HIDDEN_PREFIXES = ['/dashboard', '/banned', '/checkout', '/buy/'];
+const HIDDEN_PREFIXES = ['/dashboard', '/banned', '/checkout', '/buy/', '/recharge'];
 
 function isHiddenPath(pathname = '') {
   if (HIDDEN_PREFIXES.some((prefix) => pathname.startsWith(prefix))) return true;

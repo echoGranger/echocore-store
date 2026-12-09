@@ -25,6 +25,7 @@ export function isValidTxnRef(value) {
 export function proofErrorKey(message = '') {
   const m = String(message);
   if (m.includes('proof_required')) return 'rechargeProofNeedOne';
+  if (m.includes('invalid_network')) return 'usdtNetworkInvalid';
   if (m.includes('invalid_txn_ref')) return 'rechargeTxnInvalid';
   if (m.includes('txn_ref_used')) return 'rechargeTxnUsed';
   if (m.includes('proof_not_found') || m.includes('invalid_proof_path')) return 'rechargeProofUploadFailed';

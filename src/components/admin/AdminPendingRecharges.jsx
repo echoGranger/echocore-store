@@ -10,7 +10,8 @@ import {
   fetchAdminRechargeRequests,
   rejectRechargeRequest,
 } from '../../lib/recharge';
-import { getOrderPaymentMethodLabel } from '../../lib/paymentMethods';
+import { getOrderPaymentMethodLabel, isManualApprovalMethod } from '../../lib/paymentMethods';
+import UsdtTxnLink from './UsdtTxnLink';
 import { formatMessage, formatMoney } from '../../lib/i18n';
 import { useNotify } from '../../hooks/useNotify';
 
@@ -158,6 +159,7 @@ export default function AdminPendingRecharges({ t = {}, onNotify, onOpenAll }) {
                       </span>
                     </div>
                   )}
+                  <UsdtTxnLink req={req} t={t} />
                   {req.payment_proof_path && <AdminProofReceipt path={req.payment_proof_path} t={t} compact />}
                 </div>
 
@@ -166,9 +168,11 @@ export default function AdminPendingRecharges({ t = {}, onNotify, onOpenAll }) {
                     {t.adminRechargeTxnConflict}
                   </div>
                 )}
-                {req.payment_method === 'ShamCashManual' && (
+                {isManualApprovalMethod(req.payment_method) && (
                   <div className="rounded-xl border border-amber-400/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-100 leading-relaxed">
-                    {formatMessage(t.adminRechargeVerifyHint, { reference: req.reference || '' })}
+                    {req.payment_method === 'USDT'
+                      ? t.adminRechargeVerifyUsdtHint
+                      : formatMessage(t.adminRechargeVerifyHint, { reference: req.reference || '' })}
                   </div>
                 )}
 

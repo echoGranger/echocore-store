@@ -1,0 +1,64 @@
+/* Admin › APIs: a board of status cards; the open one spans the row and holds its settings. */
+.apis-board { display: grid; gap: 1rem; }
+.apis-board__hero { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; }
+.apis-board__title { font-size: 1.35rem; font-weight: 900; color: var(--text-primary); }
+.apis-board__lead { font-size: 0.82rem; color: var(--text-muted); margin-top: 0.15rem; }
+.apis-board__meter { display: grid; gap: 0.35rem; min-width: 10rem; font-size: 0.75rem; font-weight: 800; color: var(--text-secondary); }
+.apis-board__bar { height: 6px; border-radius: 999px; background: var(--bg-elevated); overflow: hidden; }
+.apis-board__fill { height: 100%; border-radius: inherit; background: var(--success); transform-origin: left; }
+[dir='rtl'] .apis-board__fill { transform-origin: right; }
+
+.apis-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); gap: 0.65rem; align-items: start; }
+.apis-card {
+  border-radius: var(--radius); background: var(--bg-surface); border: 1px solid var(--border);
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+.apis-card:hover { border-color: var(--border-strong); }
+.apis-card.is-open { grid-column: 1 / -1; border-color: color-mix(in srgb, var(--accent) 60%, transparent); box-shadow: 0 10px 30px -18px var(--accent); }
+.apis-card__head { display: flex; align-items: center; gap: 0.75rem; width: 100%; padding: 0.95rem; text-align: start; }
+.apis-card__icon {
+  position: relative; display: grid; place-items: center; flex-shrink: 0; width: 2.5rem; height: 2.5rem; border-radius: 12px;
+  color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+.apis-card__text { display: grid; gap: 0.15rem; flex: 1; min-width: 0; }
+.apis-card__title { font-size: 0.95rem; font-weight: 800; color: var(--text-primary); }
+.apis-card__desc { font-size: 0.75rem; color: var(--text-muted); }
+.apis-card__meta { font-size: 0.7rem; color: var(--text-secondary); }
+.apis-card__chev { flex-shrink: 0; color: var(--text-muted); transition: transform 0.2s; }
+.apis-card.is-open .apis-card__chev { transform: rotate(180deg); }
+.apis-card__body { padding: 0 0.95rem 1rem; border-top: 1px solid var(--border); padding-top: 1rem; overflow: hidden; }
+
+.apis-status {
+  display: inline-flex; align-items: center; gap: 0.35rem; flex-shrink: 0;
+  padding: 0.22rem 0.6rem; border-radius: 999px; font-size: 0.7rem; font-weight: 800;
+  color: var(--text-muted); background: var(--bg-elevated);
+}
+.apis-status__dot { width: 6px; height: 6px; border-radius: 999px; background: currentColor; }
+.apis-status--ok { color: var(--success); background: color-mix(in srgb, var(--success) 12%, transparent); }
+.apis-status--ok .apis-status__dot { animation: apis-pulse 2.2s ease-in-out infinite; }
+.apis-status--bad { color: var(--error); background: color-mix(in srgb, var(--error) 12%, transparent); }
+.apis-status--warn { color: var(--warning); background: color-mix(in srgb, var(--warning) 12%, transparent); }
+@keyframes apis-pulse { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, currentColor 50%, transparent); } 50% { box-shadow: 0 0 0 4px transparent; } }
+
+.apis-form { display: grid; gap: 0.85rem; max-width: 40rem; }
+.apis-field { display: grid; gap: 0.35rem; }
+.apis-label { font-size: 0.78rem; font-weight: 700; color: var(--text-secondary); }
+.apis-note { font-size: 0.78rem; line-height: 1.6; color: var(--text-muted); }
+.apis-note--warn { color: var(--warning); }
+.apis-note--bad { color: var(--error); }
+.apis-toggle { display: flex; align-items: flex-start; gap: 0.65rem; padding: 0.8rem; border-radius: var(--radius-sm); background: var(--bg-elevated); border: 1px solid var(--border); cursor: pointer; }
+.apis-toggle input { margin-top: 0.2rem; width: 1.05rem; height: 1.05rem; accent-color: var(--accent); }
+.apis-toggle__title { display: block; font-size: 0.88rem; font-weight: 800; color: var(--text-primary); }
+.apis-toggle__help { display: block; font-size: 0.74rem; color: var(--text-muted); margin-top: 0.1rem; }
+.apis-actions { display: flex; justify-content: flex-end; gap: 0.5rem; }
+.input.is-invalid { border-color: var(--error); }
+
+@media (max-width: 640px) {
+  .apis-grid { grid-template-columns: 1fr; }
+  .apis-card__head { padding: 0.85rem; }
+  .apis-card__body { padding-inline: 0.75rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .apis-status--ok .apis-status__dot { animation: none; }
+  .apis-card, .apis-card__chev { transition: none; }
+}

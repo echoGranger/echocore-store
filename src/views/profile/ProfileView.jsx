@@ -68,6 +68,7 @@ import {
   sumRechargeCredits,
 } from '../../lib/userDashboard';
 import UserRoleBadges from '../../components/ui/UserRoleBadges';
+import { getOrderPaymentMethodLabel } from '../../lib/paymentMethods';
 
 export default function ProfileView({
   t = {},
@@ -497,14 +498,7 @@ export default function ProfileView({
     return map[type] || type;
   };
 
-  const paymentLabel = (method) => {
-    if (method === 'balance') return t.payFromBalance;
-    if (method === 'binance') return t.binance;
-    if (method === 'ShamCash') return t.shamCash;
-    if (method === 'SyriatelCash') return t.syriatelCash;
-    if (method === 'mastercard') return t.mastercard;
-    return method || '—';
-  };
+  const paymentLabel = (method) => getOrderPaymentMethodLabel(method, t);
 
   if (!user) return null;
 

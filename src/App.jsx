@@ -158,7 +158,6 @@ export default function App() {
   const [loadingOrders, setLoadingOrders] = useState(true);
   const [paymentConfig, setPaymentConfig] = useState({
     shamcash: true,
-    binance: false,
     mastercard: false,
     shamcashMerchantName: 'ECHOCORE Store',
     shamcashConfigured: false,

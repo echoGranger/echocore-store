@@ -17,10 +17,6 @@ verify_jwt = false
 [functions.telegram-bot]
 verify_jwt = false
 
-# Binance Pay merchant integration: signing (HMAC-SHA512) is app-level; the
-# webhook delivery from Binance carries no Supabase JWT so JWT must be off.
-[functions.binance-pay]
-verify_jwt = false
 # Sam API: invoice webhooks carry no Supabase JWT (token in callback URL is
 # checked in code); browser calls are verified in code via auth.getUser().
 [functions.sam-api]

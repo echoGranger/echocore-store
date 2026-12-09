@@ -1,90 +1,37 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import {
-  Bitcoin,
-  Cable,
-  CheckCircle,
-  ChevronDown,
-  ImageIcon,
-  Loader2,
-  Smartphone,
-  Zap,
-  Bell,
-} from 'lucide-react';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import { Bell, ChevronDown, CircleDollarSign, ImageIcon, Wallet, Zap } from 'lucide-react';
 import AdminG2BulkSettings from './AdminG2BulkSettings';
 import AdminIgdbSettings from './AdminIgdbSettings';
 import AdminSamApiPanel from './AdminSamApiPanel';
-import AdminBinanceSettings from './AdminBinanceSettings';
 import AdminTelegramSettings from './AdminTelegramSettings';
+import AdminUsdtSettings from './AdminUsdtSettings';
 import { fetchG2bulkSettings } from '../../lib/g2bulk';
 import { fetchIgdbSettings } from '../../lib/igdb';
 import { fetchSamApiSettings } from '../../lib/samApi';
-import { fetchBinancePaySettings } from '../../lib/binancePay';
 import { fetchTelegramAlertsSettings } from '../../lib/telegramAlerts';
+import { fetchUsdtSettings } from '../../lib/storeSettings';
+import { formatMessage } from '../../lib/i18n';
 import {
   getAdminApisPath,
   isValidAdminApisSection,
   resolveAdminApisSectionFromPath,
 } from '../../lib/adminRoutes';
+import './apisBoard.css';
 
-function StatusDot({ ok, label }) {
-  return (
-    <span
-      className={`admin-apis-status-pill${ok ? ' admin-apis-status-pill--ok' : ' admin-apis-status-pill--warn'}`}
-    >
-      <span className="admin-apis-status-pill__dot" aria-hidden />
-      {label}
-    </span>
-  );
+const read = (result, pick) => (result.status === 'fulfilled' && result.value ? pick(result.value) : null);
+
+function formatWhen(iso, lang) {
+  if (!iso) return '';
+  try {
+    return new Intl.DateTimeFormat(lang === 'ar' ? 'ar' : 'en', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso));
+  } catch {
+    return '';
+  }
 }
 
-function ApiSection({
-  id,
-  open,
-  onToggle,
-  icon: Icon,
-  title,
-  description,
-  statusOk,
-  statusLabel,
-  children,
-}) {
-  return (
-    <section className={`admin-apis-section${open ? ' admin-apis-section--open' : ''}`} id={`admin-api-${id}`}>
-      <button
-        type="button"
-        className="admin-apis-section__head"
-        onClick={onToggle}
-        aria-expanded={open}
-      >
-        <span className="admin-apis-section__lead">
-          <span className="admin-apis-section__icon" aria-hidden>
-            <Icon className="w-5 h-5" strokeWidth={2} />
-          </span>
-          <span className="admin-apis-section__titles">
-            <span className="admin-apis-section__title">{title}</span>
-            <span className="admin-apis-section__desc">{description}</span>
-          </span>
-        </span>
-        <span className="admin-apis-section__meta">
-          {statusLabel != null && (
-            <StatusDot ok={statusOk} label={statusLabel} />
-          )}
-          <ChevronDown
-            className={`admin-apis-section__chevron${open ? ' admin-apis-section__chevron--open' : ''}`}
-            aria-hidden
-          />
-        </span>
-      </button>
-      {open && (
-        <div className="admin-apis-section__body">
-          {children}
-        </div>
-      )}
-    </section>
-  );
-}
-
+/** Admin › APIs — every connection as a status card; open one to set it up in place. */
 export default function AdminApisPage({
   t = {},
   lang = 'ar',
@@ -94,49 +41,30 @@ export default function AdminApisPage({
 }) {
   const location = useLocation();
   const navigate = useNavigate();
+  const reduce = useReducedMotion();
   const openId = resolveAdminApisSectionFromPath(location.pathname);
-  const [statusLoading, setStatusLoading] = useState(true);
-  const [status, setStatus] = useState({
-    g2bulk: { ok: false, synced: false },
-    sam: { ok: false, mode: 'manual' },
-    igdb: { ok: false, auto: false },
-    binance: { ok: false },
-    telegram: { ok: false },
-  });
+  const [status, setStatus] = useState(null);
 
   const refreshStatus = useCallback(async () => {
-    setStatusLoading(true);
-    try {
-      const [g2, sam, igdb, bin, tg] = await Promise.allSettled([
-        fetchG2bulkSettings(),
-        fetchSamApiSettings(),
-        fetchIgdbSettings(),
-        fetchBinancePaySettings(),
-        fetchTelegramAlertsSettings(),
-      ]);
-      setStatus({
-        g2bulk: {
-          ok: g2.status === 'fulfilled' && !!g2.value?.g2bulk_api_key_set,
-          synced: g2.status === 'fulfilled' && !!g2.value?.g2bulk_last_sync_at,
-        },
-        sam: {
-          ok: sam.status === 'fulfilled' && !!sam.value?.sam_api_key_set,
-          mode: sam.status === 'fulfilled' ? (sam.value?.sam_wallet_mode || 'manual') : 'manual',
-        },
-        igdb: {
-          ok: igdb.status === 'fulfilled' && !!igdb.value?.configured,
-          auto: igdb.status === 'fulfilled' && !!igdb.value?.igdb_auto_cover_on_sync,
-        },
-        binance: {
-          ok: bin.status === 'fulfilled' && !!(bin.value?.binance_api_key_set && bin.value?.binance_api_secret_set),
-        },
-        telegram: {
-          ok: tg.status === 'fulfilled' && !!tg.value?.telegram_bot_token_set,
-        },
-      });
-    } finally {
-      setStatusLoading(false);
-    }
+    const [g2, sam, usdt, tg, igdb] = await Promise.allSettled([
+      fetchG2bulkSettings(),
+      fetchSamApiSettings(),
+      fetchUsdtSettings(),
+      fetchTelegramAlertsSettings(),
+      fetchIgdbSettings(),
+    ]);
+    // A failed read is "unknown" (—), never "not set up".
+    setStatus({
+      g2bulk: read(g2, (v) => ({ ok: !!v.g2bulk_api_key_set, lastSync: v.g2bulk_last_sync_at || null })),
+      sam: read(sam, (v) => ({ ok: !!v.sam_api_key_set, mode: v.sam_wallet_mode || 'manual' })),
+      usdt: read(usdt, (v) => ({
+        ok: v.enabled && !!(v.TRC20 || v.BEP20),
+        enabled: v.enabled,
+        networks: [v.TRC20, v.BEP20].filter(Boolean).length,
+      })),
+      telegram: read(tg, (v) => ({ ok: !!v.telegram_bot_token_set && v.telegram_alerts_enabled !== false })),
+      igdb: read(igdb, (v) => ({ ok: !!v.configured })),
+    });
   }, []);
 
   useEffect(() => {
@@ -161,140 +89,160 @@ export default function AdminApisPage({
       field?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       field?.querySelector('input')?.focus({ preventScroll: true });
       navigate(location.pathname, { replace: true, state: null });
-    }, 280);
+    }, 320);
     return () => window.clearTimeout(timer);
   }, [location.pathname, location.state, navigate, openId]);
 
-  const setSection = (id) => {
-    const next = openId === id ? '' : id;
-    navigate(getAdminApisPath({ section: next }), { replace: true });
+  const toggle = (id) => navigate(getAdminApisPath({ section: openId === id ? '' : id }), { replace: true });
+  const notifyAndRefresh = (msg, type) => {
+    onNotify?.(msg, type);
+    if (type === 'success') refreshStatus();
   };
 
-  const readyCount = [status.g2bulk.ok, status.sam.ok, status.igdb.ok, status.binance.ok, status.telegram.ok].filter(Boolean).length;
+  const services = [
+    {
+      id: 'g2bulk',
+      icon: Zap,
+      title: t.apisG2bulkTitle,
+      desc: t.apisG2Desc,
+      meta: (s) => (s.lastSync ? formatMessage(t.apisLastSync, { when: formatWhen(s.lastSync, lang) }) : ''),
+      body: (
+        <AdminG2BulkSettings
+          t={t}
+          lang={lang}
+          embedded
+          onCatalogSynced={() => { onCatalogSynced?.(); refreshStatus(); }}
+        />
+      ),
+    },
+    {
+      id: 'sam',
+      icon: Wallet,
+      title: t.apisSamTitle,
+      desc: t.apisSamDesc,
+      meta: (s) => (s.mode === 'api' ? t.apisModeApi : t.apisModeManual),
+      warn: (s) => s.ok && s.mode !== 'api',
+      body: (
+        <AdminSamApiPanel
+          t={t}
+          lang={lang}
+          embedded
+          onNotify={onNotify}
+          onSaved={() => { onPaymentSettingsSaved?.(); refreshStatus(); }}
+        />
+      ),
+    },
+    {
+      id: 'usdt',
+      icon: CircleDollarSign,
+      title: t.topupUsdtName,
+      desc: t.apisUsdtDesc,
+      meta: (s) => (s.networks ? formatMessage(t.apisUsdtNetworks, { n: s.networks }) : ''),
+      off: (s) => !s.enabled,
+      body: (
+        <AdminUsdtSettings
+          t={t}
+          onNotify={notifyAndRefresh}
+          onSaved={() => onPaymentSettingsSaved?.()}
+        />
+      ),
+    },
+    {
+      id: 'telegram',
+      icon: Bell,
+      title: t.apisTelegramTitle,
+      desc: t.apisTelegramDesc,
+      body: <AdminTelegramSettings t={t} embedded />,
+    },
+    {
+      id: 'igdb',
+      icon: ImageIcon,
+      title: t.apisIgdbTitle,
+      desc: t.apisIgdbDesc,
+      off: (s) => !s.ok,
+      body: <AdminIgdbSettings t={t} embedded onNotify={notifyAndRefresh} />,
+    },
+  ];
+
+  const statusOf = (svc) => {
+    if (!status) return { tone: 'muted', label: t.apisStatusChecking };
+    const s = status[svc.id];
+    if (!s) return { tone: 'muted', label: '—' };
+    if (svc.warn?.(s)) return { tone: 'warn', label: svc.meta(s) };
+    if (s.ok) return { tone: 'ok', label: t.apisStatusConnected };
+    if (svc.off?.(s)) return { tone: 'muted', label: t.apisStatusOff };
+    return { tone: 'bad', label: t.apisStatusNotSet };
+  };
+
+  const ready = status ? services.filter((svc) => status[svc.id]?.ok).length : 0;
+  const spring = reduce ? { duration: 0 } : { type: 'spring', stiffness: 260, damping: 30 };
 
   return (
-    <div className="admin-apis space-y-5 sm:space-y-6" dir={lang === 'ar' ? 'rtl' : 'ltr'}>
-      <header className="admin-apis-hero">
-        <div className="admin-apis-hero__lead">
-          <span className="admin-apis-hero__badge" aria-hidden>
-            <Cable className="w-5 h-5" />
-          </span>
-          <div className="min-w-0">
-            <h2 className="admin-apis-hero__title">{t.apisPageTitle}</h2>
-            <p className="admin-apis-hero__desc">{t.apisPageDesc}</p>
-          </div>
+    <div className="apis-board" dir={lang === 'ar' ? 'rtl' : 'ltr'}>
+      <header className="apis-board__hero">
+        <div className="min-w-0">
+          <h2 className="apis-board__title">{t.apisBoardTitle}</h2>
+          <p className="apis-board__lead">{t.apisBoardLead}</p>
         </div>
-        {statusLoading ? (
-          <Loader2 className="w-5 h-5 animate-spin text-[var(--accent)] shrink-0" />
-        ) : (
-          <div className="admin-apis-hero__ok">
-            <CheckCircle className="w-4 h-4 text-emerald-400" aria-hidden />
-            <span>
-              {readyCount}/5 {t.apisReadyCount}
-            </span>
-          </div>
-        )}
+        <div className="apis-board__meter" aria-live="polite">
+          <span>{status ? formatMessage(t.apisReadyCount, { ready, total: services.length }) : t.apisStatusChecking}</span>
+          <span className="apis-board__bar">
+            <motion.span
+              className="apis-board__fill block"
+              initial={{ scaleX: 0 }}
+              animate={{ scaleX: services.length ? ready / services.length : 0 }}
+              transition={spring}
+            />
+          </span>
+        </div>
       </header>
 
-      <div className="admin-apis-list space-y-3 sm:space-y-4">
-        <ApiSection
-          id="g2bulk"
-          open={openId === 'g2bulk'}
-          onToggle={() => setSection('g2bulk')}
-          icon={Zap}
-          title={t.apisG2bulkTitle}
-          description={t.apisG2bulkDesc}
-          statusOk={status.g2bulk.ok}
-          statusLabel={status.g2bulk.ok ? t.g2bulkApiConfigured : t.g2bulkApiNotSet}
-        >
-          <AdminG2BulkSettings
-            t={t}
-            lang={lang}
-            onCatalogSynced={() => {
-              onCatalogSynced?.();
-              refreshStatus();
-            }}
-            embedded
-          />
-        </ApiSection>
-
-        <ApiSection
-          id="sam"
-          open={openId === 'sam'}
-          onToggle={() => setSection('sam')}
-          icon={Smartphone}
-          title={t.apisSamTitle}
-          description={t.apisSamDesc}
-          statusOk={status.sam.ok}
-          statusLabel={status.sam.ok ? (t.samApiKeyConfigured || t.igdbConfigured) : (t.samApiKeyNotSet || t.igdbNotConfigured)}
-        >
-          <AdminSamApiPanel
-            t={t}
-            lang={lang}
-            embedded
-            onSaved={() => {
-              onPaymentSettingsSaved?.();
-              refreshStatus();
-            }}
-            onNotify={onNotify}
-          />
-        </ApiSection>
-
-        <ApiSection
-          id="igdb"
-          open={openId === 'igdb'}
-          onToggle={() => setSection('igdb')}
-          icon={ImageIcon}
-          title={t.apisIgdbTitle}
-          description={t.apisIgdbDesc}
-          statusOk={status.igdb.ok}
-          statusLabel={status.igdb.ok ? t.igdbConfigured : t.igdbNotConfigured}
-        >
-          <AdminIgdbSettings
-            t={t}
-            embedded
-            onNotify={(msg, type) => {
-              onNotify?.(msg, type);
-              if (type === 'success') refreshStatus();
-            }}
-          />
-        </ApiSection>
-
-        <ApiSection
-          id="binance"
-          open={openId === 'binance'}
-          onToggle={() => setSection('binance')}
-          icon={Bitcoin}
-          title={t.apisBinanceTitle}
-          description={t.apisBinanceDesc}
-          statusOk={status.binance.ok}
-          statusLabel={status.binance.ok ? (t.binanceConfigured || t.igdbConfigured) : (t.binanceNotConfigured || t.igdbNotConfigured)}
-        >
-          <AdminBinanceSettings
-            t={t}
-            embedded
-            onNotify={(msg, type) => {
-              onNotify?.(msg, type);
-              if (type === 'success') refreshStatus();
-            }}
-          />
-        </ApiSection>
-
-        <ApiSection
-          id="telegram"
-          open={openId === 'telegram'}
-          onToggle={() => setSection('telegram')}
-          icon={Bell}
-          title={t.apisTelegramTitle}
-          description={t.apisTelegramDesc}
-          statusOk={status.telegram.ok}
-          statusLabel={status.telegram.ok ? t.telegramBotConfigured : t.telegramBotNotSet}
-        >
-          <AdminTelegramSettings
-            t={t}
-            embedded
-          />
-        </ApiSection>
+      <div className="apis-grid">
+        {services.map((svc, index) => {
+          const { id, icon: Icon } = svc;
+          const st = statusOf(svc);
+          const open = openId === id;
+          const meta = status?.[id] && svc.meta ? svc.meta(status[id]) : '';
+          return (
+            <motion.section
+              key={id}
+              id={`admin-api-${id}`}
+              layout={!reduce}
+              className={`apis-card${open ? ' is-open' : ''}`}
+              initial={reduce ? false : { opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ ...spring, delay: reduce ? 0 : index * 0.04 }}
+            >
+              <button type="button" className="apis-card__head" onClick={() => toggle(id)} aria-expanded={open}>
+                <span className="apis-card__icon"><Icon className="w-5 h-5" aria-hidden="true" /></span>
+                <span className="apis-card__text">
+                  <span className="apis-card__title">{svc.title}</span>
+                  <span className="apis-card__desc">{svc.desc}</span>
+                  {meta && st.tone !== 'warn' && <span className="apis-card__meta">{meta}</span>}
+                </span>
+                <span className={`apis-status apis-status--${st.tone}`}>
+                  <span className="apis-status__dot" aria-hidden="true" />
+                  {st.label}
+                </span>
+                <ChevronDown className="apis-card__chev w-4 h-4" aria-hidden="true" />
+              </button>
+              <AnimatePresence initial={false}>
+                {open && (
+                  <motion.div
+                    key="body"
+                    className="apis-card__body"
+                    initial={reduce ? false : { opacity: 0, height: 0 }}
+                    animate={{ opacity: 1, height: 'auto' }}
+                    exit={reduce ? { opacity: 0 } : { opacity: 0, height: 0 }}
+                    transition={reduce ? { duration: 0 } : { duration: 0.22, ease: 'easeOut' }}
+                  >
+                    {svc.body}
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </motion.section>
+          );
+        })}
       </div>
     </div>
   );

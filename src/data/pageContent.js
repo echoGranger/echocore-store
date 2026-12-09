@@ -129,7 +129,7 @@ const ar = {
     },
     {
       q: 'ما هي طرق الدفع المتاحة؟',
-      a: 'ندعم الدفع عبر شام كاش وسيرياتيل كاش لشحن الرصيد، والشراء مباشرة من رصيد حسابك. بايننس باي والبطاقات الائتمانية قريباً.',
+      a: 'تشحن رصيدك عبر شام كاش (تلقائي خلال لحظات) أو بتحويل USDT (يُضاف بعد مراجعة سريعة من فريقنا)، ثم تشتري مباشرة من رصيدك. وإذا لم يكفِ رصيدك أثناء الشراء، تشحن الفرق من نفس الصفحة.',
     },
     {
       q: 'كيف أشحن رصيدي عبر شام كاش؟',
@@ -354,7 +354,7 @@ const en = {
     },
     {
       q: 'What payment methods are available?',
-      a: 'We support ShamCash and Syriatel Cash for balance top-ups, and paying directly from your account balance. Binance Pay and cards are coming soon.',
+      a: 'Top up your balance with ShamCash (automatic, within moments) or a USDT transfer (added after a quick check by our team), then buy straight from your balance. If your balance is short while buying, you top up the difference on the same page.',
     },
     {
       q: 'How do I recharge via ShamCash?',

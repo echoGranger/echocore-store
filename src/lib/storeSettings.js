@@ -14,7 +14,6 @@ const DEFAULT_SETTINGS = {
   syriatel_enabled: false,
   syriatel_qr_image_url: '',
   syriatel_pay_code: '',
-  binance_enabled: false,
   mastercard_enabled: false,
   theme: {},
   home_layout: [],
@@ -24,9 +23,9 @@ export async function fetchPaymentMethods() {
   const { data, error } = await supabase.rpc('get_payment_methods');
   if (error) {
     console.error('get_payment_methods:', error);
-    return { shamcash: true, binance: false, mastercard: false, shamcashMerchantName: 'ECHOCORE Store', g2bulkCatalogOnly: true };
+    return { shamcash: true, mastercard: false, shamcashMerchantName: 'ECHOCORE Store', g2bulkCatalogOnly: true };
   }
-  return data || { shamcash: false, binance: false, mastercard: false };
+  return data || { shamcash: false, mastercard: false };
 }
 
 export async function fetchStoreSettings() {
@@ -80,7 +79,6 @@ export async function saveStoreSettings(settings) {
     syriatel_pay_code: settings.syriatel_pay_code !== undefined
       ? (settings.syriatel_pay_code?.trim() || null)
       : (existing.syriatel_pay_code?.trim() || null),
-    binance_enabled: settings.binance_enabled ?? existing.binance_enabled ?? DEFAULT_SETTINGS.binance_enabled,
     mastercard_enabled: settings.mastercard_enabled ?? existing.mastercard_enabled ?? DEFAULT_SETTINGS.mastercard_enabled,
     theme: settings.theme !== undefined ? (settings.theme || {}) : (existing.theme || {}),
     home_layout: settings.home_layout !== undefined ? (settings.home_layout || []) : (existing.home_layout || []),
@@ -102,4 +100,42 @@ export async function saveStoreSettings(settings) {
 
   if (error) throw error;
   return stripStoreSecrets({ ...data, shamcash_api_token: '' });
+}
+
+/**
+ * Manual USDT settings live in their own query: until the USDT migration is applied the columns
+ * don't exist, and the rest of the settings must keep loading. Returns null when unavailable.
+ */
+export async function fetchUsdtSettings() {
+  const { data, error } = await supabase
+    .from('store_settings')
+    .select('usdt_manual_enabled,usdt_trc20_address,usdt_bep20_address')
+    .eq('id', 1)
+    .maybeSingle();
+  if (error) return null;
+  return {
+    enabled: !!data?.usdt_manual_enabled,
+    TRC20: data?.usdt_trc20_address || '',
+    BEP20: data?.usdt_bep20_address || '',
+  };
+}
+
+export async function saveUsdtSettings({ enabled, TRC20, BEP20 }) {
+  const { data, error } = await supabase
+    .from('store_settings')
+    .update({
+      usdt_manual_enabled: !!enabled,
+      usdt_trc20_address: String(TRC20 || '').trim() || null,
+      usdt_bep20_address: String(BEP20 || '').trim() || null,
+      updated_at: new Date().toISOString(),
+    })
+    .eq('id', 1)
+    .select('usdt_manual_enabled,usdt_trc20_address,usdt_bep20_address')
+    .single();
+  if (error) throw error;
+  return {
+    enabled: !!data.usdt_manual_enabled,
+    TRC20: data.usdt_trc20_address || '',
+    BEP20: data.usdt_bep20_address || '',
+  };
 }

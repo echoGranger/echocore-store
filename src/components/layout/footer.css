@@ -1,0 +1,39 @@
+/* Compact site footer: brand line, one row of link pills, socials, legal. */
+.site-foot { border-top: 1px solid color-mix(in srgb, var(--border) 60%, transparent); padding: 1.5rem 0 1.25rem; }
+.site-foot__inner { max-width: 80rem; margin: 0 auto; padding: 0 1rem; display: grid; gap: 1rem; }
+.site-foot__top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.9rem 1.5rem; }
+.site-foot__brand { display: flex; align-items: center; gap: 0.6rem; min-width: 0; }
+.site-foot__name { font-size: 0.95rem; font-weight: 900; letter-spacing: 0.04em; color: var(--text-primary); line-height: 1.1; }
+.site-foot__tag { font-size: 0.72rem; color: var(--text-muted); }
+.site-foot__links { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.site-foot__links a {
+  padding: 0.4rem 0.75rem; border-radius: 999px; font-size: 0.78rem; font-weight: 700;
+  color: var(--text-secondary); background: var(--bg-elevated); border: 1px solid var(--border);
+  transition: color 0.15s, border-color 0.15s, transform 0.15s;
+}
+.site-foot__links a:hover { color: var(--text-primary); border-color: var(--accent); }
+.site-foot__links a:active { transform: scale(0.96); }
+.site-foot__socials { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.site-foot__socials a {
+  display: grid; place-items: center; width: 2.4rem; height: 2.4rem; border-radius: 11px;
+  color: var(--text-secondary); background: var(--bg-elevated); border: 1px solid var(--border);
+  transition: color 0.15s, border-color 0.15s, transform 0.15s;
+}
+.site-foot__socials a:hover { color: var(--social-accent, var(--accent)); border-color: color-mix(in srgb, var(--social-accent, var(--accent)) 45%, transparent); transform: translateY(-2px); }
+.site-foot__legal {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 1rem; padding-top: 0.9rem;
+  border-top: 1px solid color-mix(in srgb, var(--border) 50%, transparent); font-size: 0.72rem; color: var(--text-muted);
+}
+.site-foot__legal a:hover { color: var(--text-secondary); }
+.site-foot__dev {
+  border-radius: 999px; border: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
+  padding: 0.15rem 0.55rem; font-size: 0.65rem; font-weight: 700; letter-spacing: 0.03em;
+}
+.site-foot__dev:hover { border-color: color-mix(in srgb, var(--accent) 45%, transparent); color: var(--accent) !important; }
+@media (prefers-reduced-motion: reduce) {
+  .site-foot__links a, .site-foot__socials a { transition: none; transform: none !important; }
+}
+/* Phones: keep the legal row clear of the floating bottom nav (only when the nav is shown). */
+@media (max-width: 767px) {
+  body:has(.mobile-bottom-nav) .site-foot { padding-bottom: calc(5.6rem + env(safe-area-inset-bottom, 0px)); }
+}
