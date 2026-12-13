@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { CheckCircle, Loader2, Send, Star } from 'lucide-react';
 import { submitCustomerReview } from '../../lib/customerReviews';
+import { logClientError } from '../../lib/siteLogs';
 
 /**
  * Shared review submit form — homepage section + post-purchase success page.
@@ -59,7 +60,13 @@ export default function CustomerReviewForm({
       if (msg.includes('too short') || msg.includes('Author')) {
         setError(t.reviewSubmitValidation || t.reviewSubmitFailed);
       } else {
-        setError(msg || t.reviewSubmitFailed);
+        // Never show raw database errors to customers; log them so the team sees breakages.
+        setError(t.reviewSubmitFailedRetry || t.reviewSubmitFailed);
+        logClientError('review_submit_failed', {
+          severity: 'danger',
+          error: err,
+          metadata: { orderId, rating, length: content.length },
+        });
       }
     } finally {
       setSubmitting(false);

@@ -61,26 +61,19 @@ export async function submitCustomerReview({
     payload.order_id = orderId;
   }
 
-  const { data, error } = await supabase
-    .from('customer_reviews')
-    .insert(payload)
-    .select()
-    .single();
+  // Insert only — no `.select()`: customers may read approved reviews only, so asking
+  // for the new (pending) row back fails RLS and Postgres reports the whole insert as
+  // "new row violates row-level security policy". Nothing needs the row back.
+  let { error } = await supabase.from('customer_reviews').insert(payload);
 
   // Retry without order_id if column not migrated yet
   if (error && orderId && (error.message?.includes('order_id') || error.code === 'PGRST204')) {
     delete payload.order_id;
-    const retry = await supabase
-      .from('customer_reviews')
-      .insert(payload)
-      .select()
-      .single();
-    if (retry.error) throw retry.error;
-    return retry.data;
+    ({ error } = await supabase.from('customer_reviews').insert(payload));
   }
 
   if (error) throw error;
-  return data;
+  return payload;
 }
 
 export async function updateReviewStatus(id, status) {
