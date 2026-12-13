@@ -5,7 +5,6 @@ import {
   CheckCircle,
   XCircle,
   RefreshCw,
-  Wallet,
   HandCoins,
   FileText,
   ChevronLeft,
@@ -158,6 +157,7 @@ export default function AdminRechargeManager({
   const [creditOpen, setCreditOpen] = useState(false);
   const [balancesRefreshKey, setBalancesRefreshKey] = useState(0);
   const [grantConfirmTarget, setGrantConfirmTarget] = useState(null);
+  const [view, setView] = useState('log');
   const loadInFlightRef = useRef(false);
 
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE) || 1);
@@ -389,39 +389,55 @@ export default function AdminRechargeManager({
         />
       </Modal>
 
-      <div className="flex justify-end">
+      <div className="flex items-center gap-2">
+        <div className="admin-segmented flex-1" role="tablist">
+          {[
+            { id: 'log', label: t.rechargeQueue },
+            { id: 'balances', label: t.adminCustomerBalancesTitle },
+          ].map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={view === tab.id}
+              onClick={() => setView(tab.id)}
+              className={`admin-segmented__btn${view === tab.id ? ' is-active' : ''}`}
+            >
+              <span className="truncate">{tab.label}</span>
+            </button>
+          ))}
+        </div>
         <button
           type="button"
           onClick={() => { setCreditPreset(null); setCreditOpen(true); }}
-          className="btn btn-secondary text-sm py-2 px-3 inline-flex items-center gap-2"
+          className="btn btn-secondary p-2.5 shrink-0"
+          title={t.adminPendingBalanceTools}
+          aria-label={t.adminPendingBalanceTools}
         >
           <HandCoins className="w-4 h-4" aria-hidden="true" />
-          {t.adminPendingBalanceTools}
         </button>
       </div>
 
+      {view === 'log' && (
       <section className="card overflow-hidden min-w-0">
-        <div className="p-4 sm:p-5 border-b border-[var(--border)] flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0">
-            <h2 className="text-lg sm:text-xl font-black flex items-center gap-2">
-              <Wallet className="w-5 h-5 text-green-400 shrink-0" />
-              <span className="truncate">{t.rechargeQueue}</span>
-            </h2>
-            <p className="text-xs sm:text-sm text-[var(--text-sec)] mt-1 max-w-2xl leading-relaxed">
-              {t.rechargeQueueHelp}
-            </p>
+        <div className="p-3 sm:p-5 border-b border-[var(--border)] space-y-2">
+          <div className="flex items-center justify-between gap-2 text-xs text-[var(--text-muted)]">
+            <span>{t.adminRechargesTotalLabel}</span>
+            <span className="flex items-center gap-2">
+              <span className="font-mono font-black text-[var(--accent)] text-sm">
+                {formatMessage(t.adminRechargeCount || '{count}', { count: total })}
+              </span>
+              <button
+                type="button"
+                onClick={() => load(filter, safePage)}
+                className="sam-send__icon-btn"
+                title={t.refresh}
+                aria-label={t.refresh}
+              >
+                <RefreshCw className={`w-4 h-4${loading ? ' animate-spin' : ''}`} />
+              </button>
+            </span>
           </div>
-          <div className="text-end shrink-0">
-            <div className="text-[10px] text-[var(--text-muted)] uppercase tracking-wide">
-              {t.adminCustomerBalancesTotal || t.rechargeQueue}
-            </div>
-            <div className="font-mono font-black text-[var(--accent)] text-lg">
-              {formatMessage(t.adminRechargeCount || '{count}', { count: total })}
-            </div>
-          </div>
-        </div>
-
-        <div className="p-3 sm:p-5 border-b border-[var(--border)] space-y-3">
           <div className="flex flex-nowrap sm:flex-wrap gap-2 overflow-x-auto pb-0.5 -mx-0.5 px-0.5">
             {FILTER_OPTIONS.map((option) => (
               <button
@@ -438,14 +454,6 @@ export default function AdminRechargeManager({
               </button>
             ))}
           </div>
-          <button
-            type="button"
-            onClick={() => load(filter, safePage)}
-            className="action-chip gap-2 w-full sm:w-auto justify-center"
-          >
-            <RefreshCw className="w-4 h-4" />
-            {t.refresh}
-          </button>
         </div>
 
         {loading ? (
@@ -702,13 +710,16 @@ export default function AdminRechargeManager({
           </>
         )}
       </section>
+      )}
 
-      <AdminCustomerBalances
-        t={t}
-        onNotify={onNotify}
-        refreshKey={balancesRefreshKey}
-        onSelectForCredit={openCreditForUser}
-      />
+      {view === 'balances' && (
+        <AdminCustomerBalances
+          t={t}
+          onNotify={onNotify}
+          refreshKey={balancesRefreshKey}
+          onSelectForCredit={openCreditForUser}
+        />
+      )}
 
       <ConfirmDialog
         open={!!grantConfirmTarget}

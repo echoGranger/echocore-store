@@ -6,22 +6,14 @@ import {
   ChevronLeft,
   ChevronRight,
   Loader2,
-  Megaphone,
   RefreshCw,
   Search,
-  Settings2,
-  UserRound,
-  Wrench,
 } from 'lucide-react';
-import { Spinner } from '../routing/PageLoader';
 import ConfirmDialog from '../ui/ConfirmDialog';
 import Modal from '../ui/Modal';
 import AdminUserDetail from './AdminUserDetail';
 import {
-  adminBroadcastMessage,
   adminNotifyUser,
-  adminSaveMaintenanceSettings,
-  adminSaveSiteModerationSettings,
   adminUnverifyUser,
   adminVerifyUser,
   fetchAdminUsers,
@@ -35,12 +27,10 @@ import {
   resolveAdminUserRouteParamFromPath,
 } from '../../lib/adminRoutes';
 import { getProfileUsername } from '../../lib/username';
-import { fetchSiteStatus } from '../../lib/siteStatus';
 import { formatMessage, formatMoney } from '../../lib/i18n';
 import { getProfileAdminLabel, getProfileDisplayName, profileNamesDiffer } from '../../lib/username';
 import { useNotify } from '../../hooks/useNotify';
 
-const BROADCAST_KINDS = ['announcement', 'warning', 'maintenance'];
 const PAGE_SIZE = 10;
 
 const STATUS_FILTERS = [
@@ -78,7 +68,6 @@ export default function AdminUsersManager({
   t = {},
   lang = 'ar',
   onNotify,
-  onSiteStatusChanged,
 }) {
   const navigate = useNavigate();
   const location = useLocation();
@@ -95,24 +84,6 @@ export default function AdminUsersManager({
   const [balanceFilter, setBalanceFilter] = useState('all');
   const [orderBy, setOrderBy] = useState('created_at');
 
-  const [settingsLoading, setSettingsLoading] = useState(true);
-  const [settingsSaving, setSettingsSaving] = useState(false);
-  const [requireVerifiedAccounts, setRequireVerifiedAccounts] = useState(false);
-
-  const [maintenanceLoading, setMaintenanceLoading] = useState(true);
-  const [maintenanceSaving, setMaintenanceSaving] = useState(false);
-  const [maintenanceEnabled, setMaintenanceEnabled] = useState(false);
-  const [maintenanceMessageAr, setMaintenanceMessageAr] = useState('');
-  const [maintenanceMessageEn, setMaintenanceMessageEn] = useState('');
-  const [maintenanceAllowAdmins, setMaintenanceAllowAdmins] = useState(true);
-  const [maintenanceBroadcast, setMaintenanceBroadcast] = useState(false);
-
-  const [broadcastKind, setBroadcastKind] = useState('announcement');
-  const [broadcastTitle, setBroadcastTitle] = useState('');
-  const [broadcastBody, setBroadcastBody] = useState('');
-  const [broadcastLink, setBroadcastLink] = useState('');
-  const [broadcastSending, setBroadcastSending] = useState(false);
-
   const [messageTarget, setMessageTarget] = useState(null);
   const [messageKind, setMessageKind] = useState('announcement');
   const [messageTitle, setMessageTitle] = useState('');
@@ -121,7 +92,6 @@ export default function AdminUsersManager({
 
   const [verifyTarget, setVerifyTarget] = useState(null);
   const [verifyLoading, setVerifyLoading] = useState(false);
-  const [maintenanceConfirmOpen, setMaintenanceConfirmOpen] = useState(false);
 
   const totalPages = Math.max(1, Math.ceil(totalUsers / PAGE_SIZE) || 1);
   const safePage = Math.min(page, totalPages - 1);
@@ -156,33 +126,11 @@ export default function AdminUsersManager({
     }
   }, [notifyError, search, safePage, statusFilter, balanceFilter, orderBy]);
 
-  const loadSettings = useCallback(async () => {
-    setSettingsLoading(true);
-    setMaintenanceLoading(true);
-    try {
-      const status = await fetchSiteStatus();
-      setRequireVerifiedAccounts(!!status.requireVerifiedAccounts);
-      setMaintenanceEnabled(!!status.maintenanceEnabled);
-      setMaintenanceMessageAr(status.maintenanceMessageAr || '');
-      setMaintenanceMessageEn(status.maintenanceMessageEn || '');
-      setMaintenanceAllowAdmins(status.maintenanceAllowAdmins !== false);
-    } catch (err) {
-      notifyError(err.message);
-    } finally {
-      setSettingsLoading(false);
-      setMaintenanceLoading(false);
-    }
-  }, [notifyError]);
-
   useEffect(() => {
     if (!routeUserParam) {
       loadUsers(search, safePage, statusFilter, balanceFilter, orderBy);
     }
   }, [routeUserParam, loadUsers, search, safePage, statusFilter, balanceFilter, orderBy]);
-
-  useEffect(() => {
-    loadSettings();
-  }, [loadSettings]);
 
   useEffect(() => {
     if (page > 0 && page >= totalPages) {
@@ -226,75 +174,6 @@ export default function AdminUsersManager({
     || statusFilter !== 'all'
     || balanceFilter !== 'all'
     || orderBy !== 'created_at';
-
-  const handleSaveSiteSettings = async () => {
-    setSettingsSaving(true);
-    try {
-      await adminSaveSiteModerationSettings({ requireVerified: requireVerifiedAccounts });
-      notifySuccess(t.adminSiteSettingsSaved);
-    } catch (err) {
-      notifyError(err.message);
-    } finally {
-      setSettingsSaving(false);
-    }
-  };
-
-  const handleSaveMaintenance = async () => {
-    setMaintenanceSaving(true);
-    try {
-      await adminSaveMaintenanceSettings({
-        enabled: maintenanceEnabled,
-        messageAr: maintenanceMessageAr,
-        messageEn: maintenanceMessageEn,
-        allowAdmins: maintenanceAllowAdmins,
-        broadcastNotice: maintenanceEnabled && maintenanceBroadcast,
-      });
-      notifySuccess(
-        maintenanceEnabled ? t.adminMaintenanceSavedOn : t.adminMaintenanceSavedOff,
-      );
-      setMaintenanceBroadcast(false);
-      setMaintenanceConfirmOpen(false);
-      await onSiteStatusChanged?.();
-    } catch (err) {
-      notifyError(err.message);
-    } finally {
-      setMaintenanceSaving(false);
-    }
-  };
-
-  const requestSaveMaintenance = () => {
-    // Confirm only when turning ON (avoid accidental lockout of shoppers).
-    if (maintenanceEnabled) {
-      setMaintenanceConfirmOpen(true);
-      return;
-    }
-    void handleSaveMaintenance();
-  };
-
-  const handleBroadcast = async (event) => {
-    event.preventDefault();
-    if (!broadcastTitle.trim() || !broadcastBody.trim()) {
-      notifyError(t.adminBroadcastRequired);
-      return;
-    }
-    setBroadcastSending(true);
-    try {
-      const count = await adminBroadcastMessage({
-        kind: broadcastKind,
-        title: broadcastTitle.trim(),
-        body: broadcastBody.trim(),
-        link: broadcastLink.trim() || null,
-      });
-      notifySuccess(formatMessage(t.adminBroadcastSent, { count }));
-      setBroadcastTitle('');
-      setBroadcastBody('');
-      setBroadcastLink('');
-    } catch (err) {
-      notifyError(err.message);
-    } finally {
-      setBroadcastSending(false);
-    }
-  };
 
   const handleVerifyConfirm = async () => {
     if (!verifyTarget?.id) return;
@@ -362,25 +241,13 @@ export default function AdminUsersManager({
   return (
     <div className="space-y-6">
       <section className="card overflow-hidden">
-        <div className="p-4 sm:p-5 border-b border-[var(--border)] flex flex-wrap items-start justify-between gap-3">
-          <div className="flex items-start gap-3 min-w-0">
-            <UserRound className="w-5 h-5 text-[var(--accent)] mt-0.5 shrink-0" />
-            <div className="min-w-0">
-              <h2 className="text-xl font-black">{t.adminUsersTitle}</h2>
-              <p className="text-sm text-[var(--text-sec)] mt-1">{t.adminUsersDesc}</p>
-            </div>
-          </div>
-          <div className="text-end shrink-0">
-            <div className="text-[10px] text-[var(--text-muted)] uppercase tracking-wide">
-              {t.adminCustomerBalancesTotal || t.adminUsersTitle}
-            </div>
-            <div className="font-mono font-black text-[var(--accent)] text-lg">
-              {formatMessage(t.adminUsersCount || '{count}', { count: totalUsers })}
-            </div>
-          </div>
-        </div>
-
         <div className="p-3 sm:p-4 border-b border-[var(--border)] space-y-2.5">
+          <div className="flex items-center justify-between gap-2 text-xs text-[var(--text-muted)]">
+            <span>{t.adminUsersTotalLabel}</span>
+            <span className="font-mono font-black text-[var(--accent)] text-sm">
+              {formatMessage(t.adminUsersCount || '{count}', { count: totalUsers })}
+            </span>
+          </div>
           <form onSubmit={handleSearch} className="flex flex-wrap gap-2">
             <div className="input flex items-center gap-2 flex-1 min-w-[10rem] !py-0 !px-2.5">
               <Search className="w-3.5 h-3.5 shrink-0 text-[var(--text-muted)] pointer-events-none" aria-hidden />
@@ -423,7 +290,7 @@ export default function AdminUsersManager({
               </button>
             )}
           </form>
-          <div className="flex flex-wrap gap-1.5">
+          <div className="flex flex-wrap gap-1.5 admin-chip-row">
             {STATUS_FILTERS.map((f) => (
               <button
                 key={f.id}
@@ -594,149 +461,6 @@ export default function AdminUsersManager({
           </>
         )}
       </section>
-
-      <section className="card p-5 sm:p-6 space-y-4">
-        <div className="flex items-start gap-3">
-          <Settings2 className="w-5 h-5 text-sky-400 mt-0.5" />
-          <div>
-            <h2 className="text-xl font-black">{t.adminSiteSettingsTitle}</h2>
-            <p className="text-sm text-[var(--text-sec)] mt-1">{t.adminSiteSettingsDesc}</p>
-          </div>
-        </div>
-        {settingsLoading ? (
-          <div className="py-6 text-center"><Loader2 className="w-5 h-5 animate-spin mx-auto text-[var(--accent)]" /></div>
-        ) : (
-          <div className="space-y-3">
-            <label className="flex items-center gap-3 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={requireVerifiedAccounts}
-                onChange={(event) => setRequireVerifiedAccounts(event.target.checked)}
-                className="w-4 h-4 accent-[var(--accent)]"
-              />
-              <span className="text-sm font-semibold">{t.adminRequireVerifiedAccounts}</span>
-            </label>
-            <p className="text-xs text-[var(--text-muted)]">{t.adminRequireVerifiedAccountsHelp}</p>
-            <button type="button" onClick={handleSaveSiteSettings} disabled={settingsSaving} className="btn btn-primary action-chip gap-2 !border-0">
-              {settingsSaving ? t.sending : (t.save || t.adminSaveSiteSettings)}
-            </button>
-          </div>
-        )}
-      </section>
-
-      <section className="card p-5 sm:p-6 space-y-4">
-        <div className="flex items-start gap-3">
-          <Megaphone className="w-5 h-5 text-sky-400 mt-0.5" />
-          <div>
-            <h2 className="text-xl font-black">{t.adminBroadcastTitle}</h2>
-            <p className="text-sm text-[var(--text-sec)] mt-1">{t.adminBroadcastDesc}</p>
-          </div>
-        </div>
-        <form onSubmit={handleBroadcast} className="space-y-3">
-          <div className="inbox-filter-bar">
-            {BROADCAST_KINDS.map((kind) => (
-              <button
-                key={kind}
-                type="button"
-                onClick={() => setBroadcastKind(kind)}
-                className={`inbox-filter-chip ${broadcastKind === kind ? 'inbox-filter-chip--active' : ''}`}
-              >
-                {broadcastKindLabel[kind]}
-              </button>
-            ))}
-          </div>
-          <input value={broadcastTitle} onChange={(e) => setBroadcastTitle(e.target.value)} className="input w-full" placeholder={t.adminBroadcastTitlePlaceholder} maxLength={120} />
-          <textarea value={broadcastBody} onChange={(e) => setBroadcastBody(e.target.value)} className="input w-full min-h-[120px]" placeholder={t.adminBroadcastBodyPlaceholder} maxLength={2000} />
-          <input value={broadcastLink} onChange={(e) => setBroadcastLink(e.target.value)} className="input w-full" placeholder={t.adminBroadcastLinkPlaceholder} />
-          <button type="submit" disabled={broadcastSending} className="btn btn-primary">
-            {broadcastSending ? t.sending : t.adminBroadcastSend}
-          </button>
-        </form>
-      </section>
-
-      <section className="card p-5 sm:p-6 space-y-4">
-        <div className="flex items-start gap-3">
-          <Wrench className="w-5 h-5 text-amber-400 mt-0.5" />
-          <div className="flex-1 min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-xl font-black">{t.adminMaintenanceTitle}</h2>
-              <span
-                className={`text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full border ${
-                  maintenanceEnabled
-                    ? 'border-amber-400/50 text-amber-200 bg-amber-500/15'
-                    : 'border-emerald-500/40 text-emerald-300 bg-emerald-500/10'
-                }`}
-              >
-                {maintenanceEnabled ? t.adminMaintenanceStatusOn : t.adminMaintenanceStatusOff}
-              </span>
-            </div>
-            <p className="text-sm text-[var(--text-sec)] mt-1 leading-relaxed">
-              {t.adminMaintenanceDescSoft}
-            </p>
-            <ul className="mt-3 text-xs text-[var(--text-muted)] space-y-1 list-disc ps-4 leading-relaxed">
-              <li>{t.adminMaintenanceEffectBanner}</li>
-              <li>{t.adminMaintenanceEffectLogin}</li>
-              <li>{t.adminMaintenanceEffectSignup}</li>
-              <li>{t.adminMaintenanceEffectCommerce}</li>
-              <li>{t.adminMaintenanceEffectBrowse}</li>
-              <li>{t.adminMaintenanceEffectAdmin}</li>
-            </ul>
-          </div>
-        </div>
-        {maintenanceLoading ? (
-          <div className="py-8 text-center"><Spinner size="md" className="mx-auto text-[var(--accent)]" /></div>
-        ) : (
-          <div className="space-y-3">
-            <label className="flex items-center gap-3 cursor-pointer">
-              <input type="checkbox" checked={maintenanceEnabled} onChange={(e) => setMaintenanceEnabled(e.target.checked)} className="w-4 h-4 accent-[var(--accent)]" />
-              <span className="text-sm font-semibold">{t.adminMaintenanceEnabled}</span>
-            </label>
-            <label className="flex items-center gap-3 cursor-pointer">
-              <input type="checkbox" checked={maintenanceAllowAdmins} onChange={(e) => setMaintenanceAllowAdmins(e.target.checked)} className="w-4 h-4 accent-[var(--accent)]" />
-              <span className="text-sm">{t.adminMaintenanceAllowAdmins}</span>
-            </label>
-            <p className="text-[11px] text-[var(--text-muted)] leading-relaxed">
-              {t.adminMaintenanceAllowAdminsHelp}
-            </p>
-            <textarea value={maintenanceMessageAr} onChange={(e) => setMaintenanceMessageAr(e.target.value)} className="input w-full min-h-[88px]" placeholder={t.adminMaintenanceMessageAr} maxLength={500} />
-            <textarea value={maintenanceMessageEn} onChange={(e) => setMaintenanceMessageEn(e.target.value)} className="input w-full min-h-[88px]" placeholder={t.adminMaintenanceMessageEn} maxLength={500} />
-            <label className={`flex items-start gap-3 ${maintenanceEnabled ? 'cursor-pointer' : 'opacity-50'}`}>
-              <input
-                type="checkbox"
-                checked={maintenanceBroadcast}
-                onChange={(e) => setMaintenanceBroadcast(e.target.checked)}
-                disabled={!maintenanceEnabled}
-                className="w-4 h-4 accent-[var(--accent)] mt-0.5"
-              />
-              <span className="text-sm leading-relaxed">
-                {t.adminMaintenanceBroadcast}
-                <span className="block text-[11px] text-[var(--text-muted)] mt-0.5">
-                  {t.adminMaintenanceBroadcastHelp}
-                </span>
-              </span>
-            </label>
-            <button
-              type="button"
-              onClick={requestSaveMaintenance}
-              disabled={maintenanceSaving}
-              className="btn btn-primary action-chip gap-2 !border-0"
-            >
-              {maintenanceSaving ? t.sending : t.adminSaveMaintenance}
-            </button>
-          </div>
-        )}
-      </section>
-
-      <ConfirmDialog
-        open={maintenanceConfirmOpen}
-        title={t.adminMaintenanceConfirmTitle}
-        message={t.adminMaintenanceConfirmMessage}
-        confirmLabel={t.adminSaveMaintenance}
-        cancelLabel={t.cancel}
-        loading={maintenanceSaving}
-        onConfirm={handleSaveMaintenance}
-        onCancel={() => !maintenanceSaving && setMaintenanceConfirmOpen(false)}
-      />
 
       <ConfirmDialog
         open={!!verifyTarget}

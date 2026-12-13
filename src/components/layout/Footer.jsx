@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import EchoLogo from '../ui/EchoLogo';
 import SocialLinkIcon from '../social/SocialLinkIcon';
 import { APP_VERSION, DEVELOPER_PAGE_PATH } from '../../lib/buildInfo';
@@ -8,6 +8,9 @@ import './footer.css';
 
 /** Compact footer: brand, one row of links, socials, legal — about a third of a phone screen. */
 export default function Footer({ lang = 'en', t = {} }) {
+  const { pathname } = useLocation();
+  // The admin dashboard is a work tool — the store footer is just extra scrolling there
+  const onDashboard = pathname === '/dashboard' || pathname.startsWith('/dashboard/');
   const links = [
     { to: '/games', label: t.footerLinkGames },
     { to: '/sale', label: t.footerLinkSales },
@@ -15,6 +18,8 @@ export default function Footer({ lang = 'en', t = {} }) {
     { to: '/faq', label: t.footerLinkFaq },
     { to: '/contact', label: t.footerLinkContact },
   ];
+
+  if (onDashboard) return null;
 
   return (
     <footer className="site-foot text-sm">

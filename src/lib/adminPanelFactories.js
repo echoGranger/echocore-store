@@ -6,7 +6,7 @@
  * e.g. the heavy AdminApisPage) doesn't pay a fetch+parse on first click.
  */
 export const adminPanelFactories = {
-  AdminPaymentsSettings: () => import('../components/admin/AdminPaymentsSettings'),
+  AdminStoreSettings: () => import('../components/admin/AdminStoreSettings'),
   AdminThemeSettings: () => import('../components/admin/AdminThemeSettings'),
   AdminHomeLayoutSettings: () => import('../components/admin/AdminHomeLayoutSettings'),
   AdminReviewsManager: () => import('../components/admin/AdminReviewsManager'),

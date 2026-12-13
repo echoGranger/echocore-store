@@ -2,7 +2,7 @@
 export function centerActiveMobileTab(navEl) {
   if (!navEl || typeof window === 'undefined') return;
 
-  const activeChip = navEl.querySelector('.admin-mobile-tab--active');
+  const activeChip = navEl.querySelector('.admin-subtab--active, .admin-mobile-tab--active');
   if (!activeChip) return;
 
   const maxScroll = Math.max(0, navEl.scrollWidth - navEl.clientWidth);

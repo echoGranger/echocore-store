@@ -437,6 +437,7 @@ export default function AdminSamTransfer({
 
       {view === 'new' && (
         <div className="space-y-4">
+          {samSettings?.sam_syriatel_wallet_identifier && (
           <div className="sam-send__methods">
             {['shamcash', 'syriatel'].map((key) => (
               <button
@@ -449,6 +450,7 @@ export default function AdminSamTransfer({
               </button>
             ))}
           </div>
+          )}
 
           {sourceIdentifier && (
             <div className="sam-send__balance">
@@ -546,8 +548,8 @@ export default function AdminSamTransfer({
                     className="sam-send__drop"
                   >
                     {qrScanning
-                      ? <Loader2 className="w-10 h-10 animate-spin" />
-                      : <UploadCloud className="w-10 h-10" strokeWidth={1.6} />}
+                      ? <Loader2 className="w-7 h-7 animate-spin" />
+                      : <UploadCloud className="w-7 h-7" strokeWidth={1.6} />}
                     <span className="text-sm font-medium text-[var(--text-primary)]">
                       {qrScanning ? t.samQrScanning : t.samSendQrUpload}
                     </span>

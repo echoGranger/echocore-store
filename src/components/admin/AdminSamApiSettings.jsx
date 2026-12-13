@@ -415,6 +415,27 @@ export default function AdminSamApiSettings({
         deleteLabel={t.samApiDeleteKey}
       />
 
+      {/* Customer ShamCash top-ups on/off (moved here from the old Payments page) */}
+      <div className="p-3 rounded-xl bg-[var(--bg-surface)] border border-[var(--border)] space-y-2">
+        <div className="text-xs text-[var(--text-muted)]">{t.samWalletModeLabel}</div>
+        <div className="grid grid-cols-2 gap-2">
+          {['manual', 'api'].map((mode) => (
+            <button
+              key={mode}
+              type="button"
+              onClick={() => setSamForm((p) => ({ ...p, sam_wallet_mode: mode }))}
+              className={`action-chip text-sm justify-center ${samForm.sam_wallet_mode === mode ? 'border-[var(--accent)] text-[var(--accent)] bg-[var(--accent)]/10' : ''}`}
+              aria-pressed={samForm.sam_wallet_mode === mode}
+            >
+              {mode === 'manual' ? t.samWalletModeManual : t.samWalletModeApi}
+            </button>
+          ))}
+        </div>
+        <p className="text-[11px] text-[var(--text-muted)] leading-relaxed">
+          {samForm.sam_wallet_mode === 'api' ? t.apisPaymentsSamHint : t.paymentsSamOffHint}
+        </p>
+      </div>
+
       <SectionCard icon={Wallet} title={t.samApiSectionTitle} description={apiKeyLocked ? t.samApiSettingsLocked : t.samApiEnabledHelp}>
         <LockedField label={t.samApiEnabledLabel} locked={apiKeyLocked}>
           {apiKeyLocked ? (
@@ -606,7 +627,7 @@ export default function AdminSamApiSettings({
             {t.samTestWallets}
           </button>
         )}
-        {/* Main Save lives once in parent AdminPaymentsSettings — avoid duplicate Save buttons */}
+        {/* Main Save lives once in the parent AdminSamApiPanel — avoid duplicate Save buttons */}
         {apiKeyLocked && (
           <button
             type="button"

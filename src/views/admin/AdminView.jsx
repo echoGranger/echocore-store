@@ -7,10 +7,11 @@ import {
   isValidAdminTabSegment,
   resolveAdminTabFromPath,
 } from '../../lib/adminRoutes';
-import { Trash2, BarChart3, Package, ShoppingCart, Edit, Wallet, Palette, LayoutGrid, MessageSquare, CircleDollarSign, Percent, PanelLeftClose, PanelLeftOpen, Users, ScrollText, Bell, Mail, TrendingUp, Cable, Settings, Handshake, Megaphone, ChevronDown, PartyPopper } from 'lucide-react';
+import { Trash2, BarChart3, Package, ShoppingCart, Edit, Palette, LayoutGrid, MessageSquare, CircleDollarSign, Percent, PanelLeftClose, PanelLeftOpen, Users, ScrollText, Bell, Mail, TrendingUp, Cable, Settings, Handshake, Megaphone, PartyPopper, Store, Gamepad2, Tag, Truck } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 
 import { centerActiveMobileTab, resetPageHorizontalScroll } from '../../lib/adminMobileNav';
+import AdminBroadcastComposer from '../../components/admin/AdminBroadcastComposer';
 import { formatMessage, formatMoney } from '../../lib/i18n';
 import { getCatalogOfferStats } from '../../lib/catalogUtils';
 import { matchesAdminActivityFilter } from '../../lib/inboxFilters';
@@ -24,7 +25,7 @@ import AdminManualProductsPanel from '../../components/admin/AdminManualProducts
 import ConfirmDialog from '../../components/ui/ConfirmDialog';
 import { lazyRetry } from '../../lib/lazyRetry';
 import { adminPanelFactories } from '../../lib/adminPanelFactories';
-const AdminPaymentsSettings = lazyRetry(adminPanelFactories.AdminPaymentsSettings);
+const AdminStoreSettings = lazyRetry(adminPanelFactories.AdminStoreSettings);
 const AdminThemeSettings = lazyRetry(adminPanelFactories.AdminThemeSettings);
 const AdminEventsManager = lazyRetry(adminPanelFactories.AdminEventsManager);
 const AdminHomeLayoutSettings = lazyRetry(adminPanelFactories.AdminHomeLayoutSettings);
@@ -78,7 +79,7 @@ function buildAdminNavItems(t) {
     { id: 'inbox', label: t.adminInboxTab, shortLabel: t.tabInboxShort, icon: Bell },
     { id: 'announcements', label: t.adminAnnouncementsTab, shortLabel: t.tabAnnouncementsShort, icon: Megaphone },
     { id: 'recharges', label: t.rechargesTab, shortLabel: t.tabRechargesShort, icon: CircleDollarSign },
-    { id: 'payments', label: t.paymentsTab, shortLabel: t.tabPaymentsShort, icon: Wallet },
+    { id: 'store', label: t.adminStoreTab, shortLabel: t.adminStoreTab, icon: Store },
     { id: 'contact', label: t.adminContactTab, shortLabel: t.tabContactShort, icon: Mail },
     { id: 'reviews', label: t.reviewsTab, shortLabel: t.tabReviewsShort, icon: MessageSquare },
     { id: 'apis', label: t.apisTab, shortLabel: t.tabApisShort, icon: Cable },
@@ -88,18 +89,24 @@ function buildAdminNavItems(t) {
 }
 
 /**
- * Nav groups: 5 top-level entries instead of 14 tabs.
- * URLs are unchanged — groups only organize the existing tabs.
+ * Nav groups: 5 top-level entries (bottom bar on phones, sidebar on desktop).
+ * Each group holds at most 4 pages so the sub-tab row never truncates.
  */
 function buildAdminNavGroups(t) {
   return [
-    { id: 'insights', label: t.adminGroupOverview, shortLabel: t.tabOverviewShort, icon: BarChart3, tabs: ['overview', 'profits', 'logs'] },
-    { id: 'sales', label: t.adminGroupSales, shortLabel: t.adminGroupSales, icon: ShoppingCart, tabs: ['orders'] },
+    { id: 'insights', label: t.adminGroupOverview, shortLabel: t.tabOverviewShort, icon: BarChart3, tabs: ['overview', 'inbox', 'profits', 'logs'] },
+    { id: 'sales', label: t.adminGroupSales, shortLabel: t.adminGroupSales, icon: ShoppingCart, tabs: ['orders', 'recharges'] },
     { id: 'catalog', label: t.adminGroupCatalog, shortLabel: t.adminGroupCatalog, icon: Package, tabs: ['products', 'home', 'events'] },
-    { id: 'customers', label: t.adminGroupCustomers, shortLabel: t.adminGroupCustomers, icon: Users, tabs: ['users', 'partners', 'recharges', 'contact', 'reviews'] },
-    { id: 'settings', label: t.adminGroupSettings, shortLabel: t.adminGroupSettings, icon: Settings, tabs: ['payments', 'apis', 'theme', 'inbox', 'announcements'] },
+    { id: 'customers', label: t.adminGroupCustomers, shortLabel: t.adminGroupCustomers, icon: Users, tabs: ['users', 'partners', 'contact', 'reviews'] },
+    { id: 'settings', label: t.adminGroupSettings, shortLabel: t.adminGroupSettings, icon: Settings, tabs: ['store', 'apis', 'theme', 'announcements'] },
   ];
 }
+
+const PRODUCT_VIEWS = [
+  { id: 'games', icon: Gamepad2, labelKey: 'adminProductsViewGames' },
+  { id: 'discounts', icon: Tag, labelKey: 'adminProductsViewDiscounts' },
+  { id: 'manual', icon: Truck, labelKey: 'adminProductsViewManual' },
+];
 
 export default function AdminView({ 
   t, 
@@ -159,19 +166,11 @@ export default function AdminView({
       .filter(Boolean),
     [activeGroup, adminNavItems],
   );
-  const mobileNavRef = useRef(null);
+  const subTabsRef = useRef(null);
   // Remember the last visited tab per group so switching groups restores it
   const lastTabPerGroupRef = useRef({});
-
-  const [alertsExpanded, setAlertsExpanded] = useState(
-    () => activeTab === 'inbox' || activeTab === 'announcements',
-  );
-
-  useEffect(() => {
-    if (activeTab === 'inbox' || activeTab === 'announcements') {
-      setAlertsExpanded(true);
-    }
-  }, [activeTab]);
+  const [productsView, setProductsView] = useState('games');
+  const [announcementsKey, setAnnouncementsKey] = useState(0);
 
   useEffect(() => {
     if (activeGroup.tabs.includes(activeTab)) {
@@ -210,6 +209,11 @@ export default function AdminView({
       navigate(getAdminApisPath({ section: 'g2bulk' }), { replace: true });
       return;
     }
+    // The payments page was folded into the ShamCash card on the APIs hub
+    if (parts[1] === 'payments') {
+      navigate(getAdminApisPath({ section: 'sam' }), { replace: true, state: location.state });
+      return;
+    }
     if (parts[1] === 'devtools') {
       navigate('/dashboard', { replace: true });
       return;
@@ -217,11 +221,11 @@ export default function AdminView({
     if (!isValidAdminTabSegment(parts[1])) {
       navigate('/dashboard', { replace: true });
     }
-  }, [location.pathname, navigate]);
+  }, [location.pathname, location.state, navigate]);
 
   useEffect(() => {
     resetPageHorizontalScroll();
-    const root = mobileNavRef.current;
+    const root = subTabsRef.current;
     if (!root) return undefined;
     const frame = window.requestAnimationFrame(() => {
       centerActiveMobileTab(root);
@@ -233,6 +237,7 @@ export default function AdminView({
   useEffect(() => {
     if (activeTab !== 'products' || !location.state?.focusSaleDiscounts) return undefined;
 
+    setProductsView('discounts');
     const frame = window.requestAnimationFrame(() => {
       document.getElementById('admin-sale-discounts')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     });
@@ -368,6 +373,7 @@ export default function AdminView({
 
   const scrollToSaleDiscounts = (offerId = null) => {
     if (offerId) setSaleDiscountEditId(offerId);
+    setProductsView('discounts');
     requestAnimationFrame(() => {
       document.getElementById('admin-sale-discounts')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     });
@@ -454,66 +460,6 @@ export default function AdminView({
                 {groupTabs.length > 1 && (
                   <div className="admin-nav-group__tabs">
                     {groupTabs.map((tab) => {
-                      if (tab.id === 'announcements') return null;
-
-                      if (tab.id === 'inbox') {
-                        const isInboxActive = activeTab === 'inbox';
-                        const isAnnouncementsActive = activeTab === 'announcements';
-                        const announcementsTab = adminNavItems.find((item) => item.id === 'announcements');
-                        const AnnouncementIcon = announcementsTab?.icon || Megaphone;
-
-                        return (
-                          <div key="inbox-nested-wrapper" className="space-y-0.5">
-                            <div className="flex items-center gap-1">
-                              <button
-                                type="button"
-                                onClick={() => setAdminTab('inbox')}
-                                className={`admin-nav-subbtn flex-1 min-w-0${isInboxActive ? ' admin-nav-subbtn--active' : ''}`}
-                                aria-current={isInboxActive ? 'page' : undefined}
-                              >
-                                <tab.icon className="admin-nav-subbtn__icon" aria-hidden="true" />
-                                <span className="truncate">{tab.label}</span>
-                                {inboxUnreadCount > 0 ? (
-                                  <span className="admin-nav-badge admin-nav-badge--subtab">
-                                    {inboxUnreadCount > 9 ? '9+' : inboxUnreadCount}
-                                  </span>
-                                ) : null}
-                              </button>
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  setAlertsExpanded((prev) => !prev);
-                                }}
-                                className="p-1.5 text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-hover)] rounded-md transition-colors flex-shrink-0"
-                                title={alertsExpanded ? (t.collapseShort || 'Collapse') : (t.expandShort || 'Expand')}
-                                aria-expanded={alertsExpanded}
-                              >
-                                <ChevronDown
-                                  className={`w-3.5 h-3.5 transition-transform duration-200 ${
-                                    alertsExpanded ? '' : '-rotate-90 rtl:rotate-90'
-                                  }`}
-                                />
-                              </button>
-                            </div>
-
-                            {alertsExpanded && announcementsTab && (
-                              <div className="ps-3.5 rtl:pr-3.5 ltr:pl-3.5 pt-0.5">
-                                <button
-                                  type="button"
-                                  onClick={() => setAdminTab('announcements')}
-                                  className={`admin-nav-subbtn w-full text-xs${isAnnouncementsActive ? ' admin-nav-subbtn--active' : ''}`}
-                                  aria-current={isAnnouncementsActive ? 'page' : undefined}
-                                >
-                                  <AnnouncementIcon className="admin-nav-subbtn__icon w-3.5 h-3.5 opacity-80" aria-hidden="true" />
-                                  <span className="truncate">{announcementsTab.label}</span>
-                                </button>
-                              </div>
-                            )}
-                          </div>
-                        );
-                      }
-
                       const TabIcon = tab.icon;
                       const isTabActive = activeTab === tab.id;
                       return (
@@ -543,38 +489,8 @@ export default function AdminView({
       </aside>
 
       <div className="admin-main">
-        <nav
-          ref={mobileNavRef}
-          className="admin-mobile-nav flex md:hidden"
-          aria-label={t.adminNavLabel}
-        >
-          {adminNavGroups.map((group) => {
-            const Icon = group.icon;
-            const isActive = activeGroup.id === group.id;
-            const showInboxBadge = group.tabs.includes('inbox') && inboxUnreadCount > 0;
-            return (
-              <button
-                key={group.id}
-                type="button"
-                onClick={() => openGroup(group)}
-                className={`admin-mobile-tab admin-mobile-tab--group${isActive ? ' admin-mobile-tab--active' : ''}`}
-                aria-current={isActive ? 'page' : undefined}
-                title={group.label}
-              >
-                <Icon className="admin-mobile-tab__icon" aria-hidden="true" />
-                <span className="admin-mobile-tab__label">{group.shortLabel || group.label}</span>
-                {showInboxBadge ? (
-                  <span className="admin-nav-badge admin-nav-badge--mobile">
-                    {inboxUnreadCount > 9 ? '9+' : inboxUnreadCount}
-                  </span>
-                ) : null}
-              </button>
-            );
-          })}
-        </nav>
-
         {groupSubTabs.length > 1 && (
-          <nav className="admin-subtabs md:hidden" aria-label={activeGroup.label}>
+          <nav ref={subTabsRef} className="admin-subtabs md:hidden" aria-label={activeGroup.label}>
             {groupSubTabs.map((tab) => {
               const Icon = tab.icon;
               const isActive = activeTab === tab.id;
@@ -587,10 +503,10 @@ export default function AdminView({
                   aria-current={isActive ? 'page' : undefined}
                 >
                   <Icon className="admin-subtab__icon" aria-hidden="true" />
-                  <span className="admin-subtab__label">{tab.shortLabel || tab.label}</span>
+                  <span className="admin-subtab__label">{tab.label}</span>
                   {tab.id === 'inbox' && inboxUnreadCount > 0 ? (
                     <span className="admin-nav-badge admin-nav-badge--subtab">
-                      {inboxUnreadCount > 9 ? '9+' : inboxUnreadCount}
+                      {inboxUnreadCount > 99 ? '99+' : inboxUnreadCount}
                     </span>
                   ) : null}
                 </button>
@@ -599,20 +515,13 @@ export default function AdminView({
           </nav>
         )}
 
-        <header className="admin-page-header mb-4 sm:mb-6">
-          <p className="text-[10px] sm:hidden font-semibold uppercase tracking-wider text-[var(--accent)] mb-0.5">
-            {t.adminDashboard} · {activeGroup.label}
-          </p>
-          <h1 className="text-xl sm:text-3xl font-black truncate">
+        <header className="admin-page-header">
+          <h1 className="admin-page-title">
             {activeNavItem?.label || t.adminDashboard}
           </h1>
-          {activeTab === 'overview' || activeTab === 'profits' || activeTab === 'apis' ? (
-            <p className="text-xs sm:text-base text-[var(--text-sec)] mt-0.5 sm:mt-0">
-              {activeTab === 'overview'
-                ? t.manageYourStore
-                : activeTab === 'profits'
-                  ? t.adminProfitStatsSubtitle
-                  : t.apisPageDesc}
+          {activeTab === 'profits' || activeTab === 'apis' ? (
+            <p className="hidden sm:block text-base text-[var(--text-sec)]">
+              {activeTab === 'profits' ? t.adminProfitStatsSubtitle : t.apisPageDesc}
             </p>
           ) : null}
         </header>
@@ -623,13 +532,14 @@ export default function AdminView({
           t={t}
           lang={lang}
           navigate={navigate}
-          setAdminTab={setAdminTab}
           catalogStats={catalogStats}
           totalOrders={totalOrders}
           totalRevenue={totalRevenue}
           orders={orders}
           offers={offers}
           games={games}
+          loadingOrders={loadingOrders}
+          inboxUnreadCount={inboxUnreadCount}
           g2bulkWallet={g2bulkWallet}
           g2bulkError={g2bulkError}
           g2bulkFetched={g2bulkFetched}
@@ -646,66 +556,53 @@ export default function AdminView({
 
       {/* PRODUCTS TAB */}
       {activeTab === 'products' && (
-        <div className="space-y-6">
-          <div className="card p-4 sm:p-5 border-[var(--accent)]/20">
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-              <div className="min-w-0">
-                <h3 className="font-bold text-sm sm:text-base flex items-center gap-2">
-                  <Cable className="w-4 h-4 text-[var(--accent)] shrink-0" />
-                  {t.apisProductsHintTitle}
-                </h3>
-                <p className="text-xs text-[var(--text-sec)] mt-1 leading-relaxed">
-                  {t.apisProductsHintDesc}
-                </p>
-              </div>
+        <div className="space-y-4 sm:space-y-6">
+          <div className="admin-segmented" role="tablist" aria-label={t.gamesAndOffers}>
+            {PRODUCT_VIEWS.map((view) => (
               <button
+                key={view.id}
                 type="button"
-                onClick={() => setAdminTab('apis')}
-                className="btn btn-secondary text-xs py-2 px-3 shrink-0 self-start sm:self-center"
+                role="tab"
+                aria-selected={productsView === view.id}
+                onClick={() => setProductsView(view.id)}
+                className={`admin-segmented__btn${productsView === view.id ? ' is-active' : ''}`}
               >
-                {t.apisOpenHub}
+                <view.icon className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span className="truncate">{t[view.labelKey]}</span>
               </button>
-            </div>
+            ))}
           </div>
 
-          <AdminSaleDiscountsManager
-            t={t}
-            lang={lang}
-            games={games}
-            offers={offers}
-            updateProduct={updateProduct}
-            onNotify={onNotify}
-            presetEditOfferId={saleDiscountEditId}
-            onPresetEditConsumed={() => setSaleDiscountEditId(null)}
-          />
+          {productsView === 'discounts' && (
+            <AdminSaleDiscountsManager
+              t={t}
+              lang={lang}
+              games={games}
+              offers={offers}
+              updateProduct={updateProduct}
+              onNotify={onNotify}
+              presetEditOfferId={saleDiscountEditId}
+              onPresetEditConsumed={() => setSaleDiscountEditId(null)}
+            />
+          )}
 
-          <AdminManualProductsPanel
-            games={games}
-            offers={offers}
-            lang={lang}
-            t={t}
-            onNotify={onNotify}
-            onEditProduct={setGameModal}
-          />
+          {productsView === 'manual' && (
+            <AdminManualProductsPanel
+              games={games}
+              offers={offers}
+              lang={lang}
+              t={t}
+              onNotify={onNotify}
+              onEditProduct={setGameModal}
+            />
+          )}
 
-          <div className="admin-products-divider" role="separator">
-            <span className="admin-products-divider__line" aria-hidden="true" />
-            <span className="admin-products-divider__label">{t.gamesAndOffers}</span>
-            <span className="admin-products-divider__line" aria-hidden="true" />
-          </div>
-
-          <div className="card p-4 sm:p-6">
-            <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-              <div>
-                <h3 className="text-lg sm:text-xl font-bold flex items-center gap-2">
-                  <Package className="w-5 h-5 text-[var(--accent)]" />
-                  {t.gamesAndOffers}
-                </h3>
-                <p className="text-xs text-[var(--text-muted)] mt-1">
-                  {t.adminGamesFromG2bulkOnly || t.englishNameOnlyHelp}
-                </p>
-              </div>
-            </div>
+          {productsView === 'games' && (
+          <>
+          <div className="card p-3 sm:p-6">
+            <p className="text-xs text-[var(--text-muted)] mb-3">
+              {t.adminGamesFromG2bulkOnly || t.englishNameOnlyHelp}
+            </p>
             <AdminExistingGamesList
               games={games}
               offers={offers}
@@ -841,6 +738,8 @@ export default function AdminView({
               )}
             </div>
           </div>
+          </>
+          )}
         </div>
       )}
 
@@ -883,13 +782,12 @@ export default function AdminView({
         </Suspense>
       )}
 
-      {activeTab === 'payments' && (
+      {activeTab === 'store' && (
         <Suspense fallback={<AdminTabLoader />}>
-          <AdminPaymentsSettings
+          <AdminStoreSettings
             t={t}
-            lang={lang}
-            onSaved={onPaymentSettingsSaved}
             onNotify={onNotify}
+            onSiteStatusChanged={refreshSiteStatus}
           />
         </Suspense>
       )}
@@ -960,7 +858,6 @@ export default function AdminView({
             t={t}
             lang={lang}
             onNotify={onNotify}
-            onSiteStatusChanged={refreshSiteStatus}
           />
         </Suspense>
       )}
@@ -991,13 +888,21 @@ export default function AdminView({
       )}
 
       {activeTab === 'announcements' && (
-        <Suspense fallback={<AdminTabLoader />}>
-          <AdminAnnouncementsManager
+        <div className="space-y-4">
+          <AdminBroadcastComposer
             t={t}
-            lang={lang}
-            onMarkRead={onNotificationMarkRead}
+            onNotify={onNotify}
+            onSent={() => setAnnouncementsKey((k) => k + 1)}
           />
-        </Suspense>
+          <Suspense fallback={<AdminTabLoader />}>
+            <AdminAnnouncementsManager
+              key={announcementsKey}
+              t={t}
+              lang={lang}
+              onMarkRead={onNotificationMarkRead}
+            />
+          </Suspense>
+        </div>
       )}
 
       {activeTab === 'contact' && (
@@ -1020,11 +925,37 @@ export default function AdminView({
         </Suspense>
       )}
 
-        <footer className="mt-8 flex items-center gap-2 text-[11px] text-[var(--text-muted)] border-t border-[var(--border)]/40 pt-4">
+        <footer className="mt-8 hidden md:flex items-center gap-2 text-[11px] text-[var(--text-muted)] border-t border-[var(--border)]/40 pt-4">
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" aria-hidden="true" />
           <span>{t.allDataLive}</span>
         </footer>
       </div>
+
+      {/* Phone: the 5 groups live in a bottom tab bar, like the storefront */}
+      <nav className="admin-bottom-nav md:hidden" aria-label={t.adminNavLabel}>
+        {adminNavGroups.map((group) => {
+          const Icon = group.icon;
+          const isActive = activeGroup.id === group.id;
+          const showInboxBadge = group.tabs.includes('inbox') && inboxUnreadCount > 0;
+          return (
+            <button
+              key={group.id}
+              type="button"
+              onClick={() => openGroup(group)}
+              className={`admin-bottom-nav__btn${isActive ? ' is-active' : ''}`}
+              aria-current={isActive ? 'page' : undefined}
+            >
+              <span className="admin-bottom-nav__icon-wrap">
+                <Icon className="admin-bottom-nav__icon" aria-hidden="true" />
+                {showInboxBadge ? (
+                  <span className="admin-bottom-nav__dot" aria-label={formatMessage(t.adminInboxUnreadActivity, { count: inboxUnreadCount })} />
+                ) : null}
+              </span>
+              <span className="admin-bottom-nav__label">{group.shortLabel || group.label}</span>
+            </button>
+          );
+        })}
+      </nav>
 
       {(gameModal?.id || gameModal?.delivery_mode === 'manual') && (
         <AdminGameEditModal

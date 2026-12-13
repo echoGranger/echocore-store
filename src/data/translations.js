@@ -14,6 +14,7 @@ import { manualProductTranslations } from './manualProductTranslations';
 import { eventTranslations } from './eventTranslations';
 import { moneyTranslations } from './moneyTranslations';
 import { checkoutTranslations } from './checkoutTranslations';
+import { adminDashTranslations } from './adminDashTranslations';
 
 export const translations = {
   ar: {
@@ -2851,6 +2852,7 @@ export const translations = {
     ...eventTranslations.ar,
     ...moneyTranslations.ar,
     ...checkoutTranslations.ar,
+    ...adminDashTranslations.ar,
     ...pageContent.ar,
   },
   en: {
@@ -5665,6 +5667,7 @@ export const translations = {
     ...eventTranslations.en,
     ...moneyTranslations.en,
     ...checkoutTranslations.en,
+    ...adminDashTranslations.en,
     ...pageContent.en,
   }
 };

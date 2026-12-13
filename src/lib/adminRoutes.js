@@ -8,6 +8,7 @@ export const ADMIN_TAB_SEGMENTS = {
   profits: 'profits',
   apis: 'apis',
   payments: 'payments',
+  store: 'store',
   g2bulk: 'g2bulk',
   recharges: 'recharges',
   theme: 'themes',
@@ -47,8 +48,9 @@ export function resolveAdminTabFromPath(pathname = '') {
   if (segment === ADMIN_TAB_SEGMENTS.users) return 'users';
   // /dashboard/apis or /dashboard/apis/:section
   if (segment === ADMIN_TAB_SEGMENTS.apis) return 'apis';
-  // Legacy /dashboard/g2bulk → unified APIs hub
+  // Legacy /dashboard/g2bulk and /dashboard/payments → unified APIs hub
   if (segment === ADMIN_TAB_SEGMENTS.g2bulk) return 'apis';
+  if (segment === ADMIN_TAB_SEGMENTS.payments) return 'apis';
   return ADMIN_SEGMENT_TO_TAB[segment] || 'overview';
 }
 
@@ -111,8 +113,8 @@ export function getAdminPaymentsPath({ focusSypRate = false } = {}) {
       state: { focusSypRate: true },
     };
   }
-  const base = getAdminDashboardPath('payments');
-  return base;
+  // The old payments page was folded into the ShamCash card on the APIs hub
+  return { pathname: getAdminApisPath({ section: 'sam' }), state: null };
 }
 
 export function getAdminSaleDiscountsPath() {
@@ -121,12 +123,13 @@ export function getAdminSaleDiscountsPath() {
 
 export const ADMIN_SALE_DISCOUNTS_FOCUS_STATE = { focusSaleDiscounts: true };
 
-export function getAdminOrdersPath({ username = '', orderId = '' } = {}) {
+export function getAdminOrdersPath({ username = '', orderId = '', status = '' } = {}) {
   const base = getAdminDashboardPath('orders');
   const params = new URLSearchParams();
   const normalizedUsername = normalizeUsernameParam(username);
   if (normalizedUsername) params.set('user', normalizedUsername);
   if (orderId) params.set('order', orderId);
+  if (status && status !== 'all') params.set('status', status);
   const query = params.toString();
   return query ? `${base}?${query}` : base;
 }

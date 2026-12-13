@@ -30,7 +30,7 @@ function sypAmount(req) {
  * Overview card: customers who say they have paid are listed right at the top of the dashboard, with what an admin
  * needs to verify (amount, transaction id, receipt) and Approve / Reject — no digging through other pages.
  */
-export default function AdminPendingRecharges({ t = {}, onNotify, onOpenAll }) {
+export default function AdminPendingRecharges({ t = {}, onNotify, onOpenAll, hideWhenEmpty = false, onCountChange }) {
   const { notifyError, notifySuccess } = useNotify(onNotify);
   const [rows, setRows] = useState([]);
   const [total, setTotal] = useState(0);
@@ -38,6 +38,10 @@ export default function AdminPendingRecharges({ t = {}, onNotify, onOpenAll }) {
   const [processingId, setProcessingId] = useState(null);
   const [confirm, setConfirm] = useState(null); // { type: 'approve' | 'reject', req }
   const mounted = useRef(true);
+  const countRef = useRef(onCountChange);
+  useEffect(() => {
+    countRef.current = onCountChange;
+  });
 
   const load = useCallback(async ({ silent = false } = {}) => {
     if (!silent) setLoading(true);
@@ -47,6 +51,7 @@ export default function AdminPendingRecharges({ t = {}, onNotify, onOpenAll }) {
       // Oldest first: whoever has waited longest is handled first.
       setRows([...(result.rows || [])].sort((a, b) => new Date(a.created_at) - new Date(b.created_at)));
       setTotal(result.total || 0);
+      countRef.current?.(result.total || 0);
     } catch (err) {
       if (!silent) notifyError(err.message);
     } finally {
@@ -92,6 +97,9 @@ export default function AdminPendingRecharges({ t = {}, onNotify, onOpenAll }) {
 
   const confirmUser = confirm?.req?.user_name || confirm?.req?.username || t.adminUsersUnnamed;
   const confirmAmount = confirm ? formatMoney(confirm.req.amount) : '';
+
+  // On the overview the to-do list already says "nothing waiting" — skip the empty card
+  if (hideWhenEmpty && !loading && rows.length === 0 && !confirm) return null;
 
   return (
     <AdminDashSection

@@ -5,7 +5,6 @@ import {
   ChevronRight,
   RefreshCw,
   Search,
-  Users,
   HandCoins,
   History,
 } from 'lucide-react';
@@ -101,26 +100,15 @@ export default function AdminCustomerBalances({
 
   return (
     <section className="card overflow-hidden">
-      <div className="p-4 sm:p-5 border-b border-[var(--border)] flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h2 className="text-lg font-black flex items-center gap-2">
-            <Users className="w-5 h-5 text-[var(--accent)]" aria-hidden="true" />
-            {t.adminCustomerBalancesTitle}
-          </h2>
-          <p className="text-xs text-[var(--text-sec)] mt-1 max-w-2xl leading-relaxed">
-            {t.adminCustomerBalancesHelp}
-          </p>
-        </div>
-        <div className="text-end">
-          <div className="text-[10px] text-[var(--text-muted)] uppercase tracking-wide">
-            {t.adminCustomerBalancesTotal}
-          </div>
-          <div className="font-mono font-black text-[var(--accent)] text-lg">
-            ${formatMoney(pageBalanceSum)}
-          </div>
-          <div className="text-[10px] text-[var(--text-muted)] mt-0.5">
+      <div className="p-3 sm:p-5 border-b border-[var(--border)] flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <div className="text-[11px] text-[var(--text-muted)]">{t.adminCustomerBalancesTotal}</div>
+          <div className="text-[11px] text-[var(--text-muted)] mt-0.5">
             {formatMessage(t.adminCustomerBalancesCount, { count: total })}
           </div>
+        </div>
+        <div className="font-mono font-black text-[var(--accent)] text-lg shrink-0" dir="ltr">
+          {formatMoney(pageBalanceSum)}
         </div>
       </div>
 
