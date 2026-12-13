@@ -3,7 +3,7 @@
 .apis-board__hero { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; }
 .apis-board__title { font-size: 1.35rem; font-weight: 900; color: var(--text-primary); }
 .apis-board__lead { font-size: 0.82rem; color: var(--text-muted); margin-top: 0.15rem; }
-.apis-board__meter { display: grid; gap: 0.35rem; min-width: 10rem; font-size: 0.75rem; font-weight: 800; color: var(--text-secondary); }
+.apis-board__meter { display: grid; gap: 0.35rem; min-width: 10rem; flex: 1; max-width: 18rem; font-size: 0.75rem; font-weight: 800; color: var(--text-secondary); }
 .apis-board__bar { height: 6px; border-radius: 999px; background: var(--bg-elevated); overflow: hidden; }
 .apis-board__fill { height: 100%; border-radius: inherit; background: var(--success); transform-origin: left; }
 [dir='rtl'] .apis-board__fill { transform-origin: right; }

@@ -180,10 +180,6 @@ export default function AdminApisPage({
   return (
     <div className="apis-board" dir={lang === 'ar' ? 'rtl' : 'ltr'}>
       <header className="apis-board__hero">
-        <div className="min-w-0">
-          <h2 className="apis-board__title">{t.apisBoardTitle}</h2>
-          <p className="apis-board__lead">{t.apisBoardLead}</p>
-        </div>
         <div className="apis-board__meter" aria-live="polite">
           <span>{status ? formatMessage(t.apisReadyCount, { ready, total: services.length }) : t.apisStatusChecking}</span>
           <span className="apis-board__bar">
