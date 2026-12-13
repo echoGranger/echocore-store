@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef, Suspense } from 'react';
+import { createPortal } from 'react-dom';
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
   getAdminApisPath,
@@ -931,8 +932,10 @@ export default function AdminView({
         </footer>
       </div>
 
-      {/* Phone: the 5 groups live in a bottom tab bar, like the storefront */}
-      <nav className="admin-bottom-nav md:hidden" aria-label={t.adminNavLabel}>
+      {/* Phone: the 5 groups live in a bottom tab bar, like the storefront.
+          Portaled to <body>: the shell's fade-in transform would otherwise pin it to the page, not the screen. */}
+      {typeof document !== 'undefined' && createPortal(
+      <nav className="admin-bottom-nav md:hidden" aria-label={t.adminNavLabel} dir={lang === 'ar' ? 'rtl' : 'ltr'}>
         {adminNavGroups.map((group) => {
           const Icon = group.icon;
           const isActive = activeGroup.id === group.id;
@@ -955,7 +958,9 @@ export default function AdminView({
             </button>
           );
         })}
-      </nav>
+      </nav>,
+      document.body,
+      )}
 
       {(gameModal?.id || gameModal?.delivery_mode === 'manual') && (
         <AdminGameEditModal
