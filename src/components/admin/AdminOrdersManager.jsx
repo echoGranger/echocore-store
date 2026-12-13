@@ -712,21 +712,26 @@ export default function AdminOrdersManager({
   return (
     <div className="card p-3 sm:p-6 space-y-3 sm:space-y-4">
       <form onSubmit={handleSearchSubmit} className="flex gap-2">
-        <div className="input flex items-center gap-2 flex-1 !py-0 !px-2.5">
+        <div className="input flex items-center gap-2 flex-1 min-w-0 !py-0 !px-2.5">
           <Search className="w-4 h-4 shrink-0 text-[var(--text-muted)] pointer-events-none" aria-hidden />
           <input
             value={searchInput}
             onChange={(event) => setSearchInput(event.target.value)}
+            type="search"
+            enterKeyHint="search"
             className="flex-1 min-w-0 bg-transparent border-0 outline-none shadow-none py-2.5 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
             placeholder={t.adminOrdersSearchPlaceholder}
           />
         </div>
-        <button type="submit" className="btn btn-secondary hidden sm:inline-flex">{t.adminOrdersSearch}</button>
+        {/* Phones submit with the keyboard's search key; .btn's display would beat a plain `hidden` */}
+        <div className="hidden sm:block shrink-0">
+          <button type="submit" className="btn btn-secondary">{t.adminOrdersSearch}</button>
+        </div>
         {refreshOrders && (
           <button
             type="button"
             onClick={refreshOrders}
-            className="btn btn-secondary px-3"
+            className="btn btn-secondary px-3 shrink-0"
             title={t.refresh}
             aria-label={t.refresh}
           >
