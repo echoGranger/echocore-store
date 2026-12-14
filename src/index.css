@@ -11889,9 +11889,10 @@ html :is(a, button, input, select, textarea, summary, [role='button'], [role='ta
   bottom: 0;
   z-index: 20;
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  align-items: center;
   gap: 0.5rem;
-  padding: 0.75rem;
+  padding: 0.5rem;
   border-radius: 1rem;
   border: 1px solid var(--border);
   background: color-mix(in srgb, var(--bg-header) 88%, transparent);
@@ -11907,4 +11908,24 @@ html :is(a, button, input, select, textarea, summary, [role='button'], [role='ta
 @media (max-width: 639px) {
   .admin-dash-grid--profit-stats { gap: 0.5rem; }
   .admin-dash-grid--profit-stats .admin-dash-stat__help { display: none; }
+  .admin-dash-grid--profit-stats .admin-dash-stat__value {
+    font-size: 1.2rem;
+    white-space: nowrap;
+    overflow-wrap: normal;
+  }
+  .admin-profit-period.admin-chip-row { flex-wrap: nowrap; }
+  .admin-dash-grid--profit-stats .admin-dash-stat { min-height: 0; }
+}
+
+/* Admin alerts on phones: slimmer action buttons under each alert */
+@media (max-width: 639px) {
+  .admin-inbox-list .inbox-notification-footer {
+    gap: 0.375rem;
+    padding: 0.5rem 0.75rem 0.625rem;
+  }
+  .admin-inbox-list .inbox-notification-footer .action-chip {
+    min-height: 2.125rem;
+    height: 2.125rem;
+    padding-inline: 0.75rem;
+  }
 }

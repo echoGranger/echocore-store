@@ -103,7 +103,7 @@ export default function AdminContactMessages({
           behavior: 'smooth',
           block: 'start',
         });
-        replyInputRef.current?.focus();
+        if (!isNarrow()) replyInputRef.current?.focus();
       });
     } else {
       setError((prev) => prev || (t.adminContactNotFound || ''));
@@ -391,9 +391,9 @@ export default function AdminContactMessages({
             )}
           </div>
 
-          <div className={`lg:col-span-3 scroll-mt-24${selected ? '' : ' hidden lg:block'}`} id="admin-contact-detail">
+          <div className={`lg:col-span-3 scroll-mt-24 lg:sticky lg:top-24 lg:self-start${selected ? '' : ' hidden lg:block'}`} id="admin-contact-detail">
             {!selected ? (
-              <div className="card p-10 text-center text-[var(--text-sec)] h-full min-h-[240px] flex flex-col items-center justify-center">
+              <div className="card p-10 text-center text-[var(--text-sec)] min-h-[240px] flex flex-col items-center justify-center">
                 <Mail className="w-9 h-9 mb-3 opacity-35" />
                 <p>{t.adminContactSelectHint}</p>
               </div>

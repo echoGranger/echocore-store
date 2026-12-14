@@ -20,6 +20,12 @@ import {
 } from '../../lib/customerReviews';
 import { formatMessage } from '../../lib/i18n';
 
+const REVIEW_STATUS_LABEL_KEYS = {
+  approved: 'reviewsFilterApproved',
+  pending: 'reviewsFilterPending',
+  rejected: 'reviewsFilterRejected',
+};
+
 const EMPTY_FORM = {
   author_name: '',
   content: '',
@@ -166,9 +172,9 @@ export default function AdminReviewsManager({ t = {}, onChanged }) {
                 {formatMessage(t.reviewsClearSeeds, { count: seedCount })}
               </button>
             )}
-            <button type="button" onClick={load} className="action-chip gap-2 text-sm">
+            <button type="button" onClick={load} className="action-chip gap-2 text-sm" title={t.refresh} aria-label={t.refresh}>
               <RefreshCw className="w-4 h-4" />
-              {t.refresh}
+              <span className="hidden sm:inline">{t.refresh}</span>
             </button>
           </div>
         </div>
@@ -222,7 +228,9 @@ export default function AdminReviewsManager({ t = {}, onChanged }) {
                             ? 'border-amber-500/30 text-amber-300 bg-amber-500/10'
                             : 'border-red-500/30 text-red-400 bg-red-500/10'
                       }`}>
-                        {review.status}
+                        {REVIEW_STATUS_LABEL_KEYS[review.status]
+                          ? t[REVIEW_STATUS_LABEL_KEYS[review.status]]
+                          : review.status}
                       </span>
                     </div>
                     <p className="text-sm text-[var(--text-sec)] break-words">{review.content}</p>

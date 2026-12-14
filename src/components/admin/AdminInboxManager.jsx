@@ -198,7 +198,7 @@ export default function AdminInboxManager({
         </div>
       ) : (
         <>
-          <div className="space-y-2">
+          <div className="space-y-2 admin-inbox-list">
             {pagination.items.map((item) => {
               const formatted = formatNotification(item, t, lang);
               const invoicePath = getInvoiceRouteFromNotification(item);

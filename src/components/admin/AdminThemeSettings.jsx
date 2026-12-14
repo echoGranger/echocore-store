@@ -1202,17 +1202,17 @@ export default function AdminThemeSettings({ t = {}, lang = 'ar', onSaved }) {
         )}
 
         <div className="theme-savebar">
-          <button type="button" onClick={handleSave} disabled={saving} className="btn btn-primary action-chip gap-2 !border-0">
+          <button type="button" onClick={handleSave} disabled={saving} className="btn btn-primary action-chip gap-2 !border-0 flex-1 sm:flex-none justify-center">
             {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
             {t.save || t.saveTheme}
           </button>
-          <button type="button" onClick={handleReset} className="action-chip gap-2">
+          <button type="button" onClick={handleReset} className="action-chip gap-2 shrink-0" title={t.resetTheme} aria-label={t.resetTheme}>
             <RotateCcw className="w-4 h-4" />
-            {t.resetTheme}
+            <span className="hidden sm:inline">{t.resetTheme}</span>
           </button>
-          <button type="button" onClick={load} className="action-chip gap-2">
+          <button type="button" onClick={load} className="action-chip gap-2 shrink-0" title={t.refresh} aria-label={t.refresh}>
             <RefreshCw className="w-4 h-4" />
-            {t.refresh}
+            <span className="hidden sm:inline">{t.refresh}</span>
           </button>
         </div>
     </div>
