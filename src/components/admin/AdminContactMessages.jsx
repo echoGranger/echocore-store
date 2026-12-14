@@ -193,7 +193,8 @@ export default function AdminContactMessages({
     const el = replyInputRef.current;
     if (!el) return;
     el.style.height = 'auto';
-    el.style.height = `${el.scrollHeight}px`;
+    // scrollHeight leaves out the border; add it back so no scrollbar shows.
+    el.style.height = `${el.scrollHeight + (el.offsetHeight - el.clientHeight)}px`;
   }, [replyDraft, selectedId]);
 
   const timeline = useMemo(
