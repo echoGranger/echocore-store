@@ -24,7 +24,7 @@ import {
 import { getAdminDashboardPath } from '../../lib/adminRoutes';
 import AlertBanner from '../ui/AlertBanner';
 import { formatNotificationRelativeTime } from '../../lib/notificationTime';
-import { formatDateTime } from '../../lib/i18n';
+import { formatDate, formatDateTime, formatTime } from '../../lib/i18n';
 
 /** Messages shown before "show more" — the full 200 made the page ~9 phone screens. */
 const LIST_PAGE = 20;
@@ -187,6 +187,14 @@ export default function AdminContactMessages({
     () => messages.find((row) => String(row.id) === String(selectedId)) || null,
     [messages, selectedId],
   );
+
+  // Reply line grows with its text (up to max-h-36) and shrinks back after sending.
+  useEffect(() => {
+    const el = replyInputRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${el.scrollHeight}px`;
+  }, [replyDraft, selectedId]);
 
   const timeline = useMemo(
     () => buildContactTimeline(selected, replies),
@@ -399,7 +407,7 @@ export default function AdminContactMessages({
                 <p>{t.adminContactSelectHint}</p>
               </div>
             ) : (
-              <div className="card p-0 overflow-hidden flex flex-col h-[calc(100dvh-18rem)] min-h-[360px] lg:h-auto lg:min-h-[420px] lg:max-h-[min(720px,75vh)]">
+              <div className="card p-0 overflow-hidden flex flex-col h-[calc(100dvh-16rem)] min-h-[360px] lg:h-auto lg:min-h-[420px] lg:max-h-[min(720px,75vh)]">
                 {/* Header — one compact bar so the conversation gets the space */}
                 <div className="px-3 py-2.5 sm:px-4 border-b border-[var(--border)]">
                   <div className="flex items-center gap-2">
@@ -421,13 +429,18 @@ export default function AdminContactMessages({
                           {statusLabel(selected.status)}
                         </span>
                       </div>
-                      <p className="text-[11px] text-[var(--text-muted)] truncate mt-0.5">
-                        <span dir="ltr">{selected.email}</span>
-                        {' · '}
-                        <User className="inline w-3 h-3 -mt-0.5" aria-hidden="true" />
-                        {' '}
+                      <p className="text-[11px] text-[var(--text-muted)] mt-0.5 flex items-center gap-1 whitespace-nowrap">
+                        <User className="w-3 h-3 shrink-0" aria-hidden="true" />
                         {selected.user_id ? t.adminContactRegisteredUser : t.adminContactGuest}
-                        {selected.created_at ? ` · ${formatDateTime(selected.created_at, lang)}` : ''}
+                        {selected.created_at ? (
+                          <span title={formatDateTime(selected.created_at, lang)}>
+                            {' · '}
+                            {formatNotificationRelativeTime(selected.created_at, t)}
+                          </span>
+                        ) : null}
+                      </p>
+                      <p className="text-[11px] text-[var(--text-muted)] truncate text-start" dir="ltr">
+                        {selected.email}
                       </p>
                     </div>
                     <div className="flex items-center gap-1 shrink-0">
@@ -488,36 +501,47 @@ export default function AdminContactMessages({
                 </div>
 
                 {/* Chat timeline */}
-                <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-3 bg-[var(--bg-surface)]/40">
+                <div className="flex-1 overflow-y-auto px-3 py-3 sm:p-4 bg-[var(--bg-surface)]/40">
                   {threadLoading && replies.length === 0 ? (
                     <div className="flex justify-center py-8">
                       <Loader2 className="w-6 h-6 animate-spin text-[var(--accent)]" />
                     </div>
                   ) : (
-                    timeline.map((item) => {
+                    timeline.map((item, index) => {
                       const fromAdmin = item.sender_role === 'admin';
+                      const dayKey = item.created_at ? new Date(item.created_at).toDateString() : '';
+                      const prev = timeline[index - 1];
+                      const prevDayKey = prev?.created_at ? new Date(prev.created_at).toDateString() : '';
+                      const newDay = dayKey && dayKey !== prevDayKey;
+                      const sameSenderAsPrev = !newDay && prev && prev.sender_role === item.sender_role;
                       return (
-                        <div
-                          key={item.id}
-                          className={`flex ${fromAdmin ? 'justify-end' : 'justify-start'}`}
-                        >
-                          <div
-                            className={`max-w-[90%] sm:max-w-[80%] rounded-2xl px-3.5 py-2.5 border ${
-                              fromAdmin
-                                ? 'bg-[var(--accent)]/15 border-[var(--accent)]/30 rounded-ee-md'
-                                : 'bg-[var(--bg-elevated)] border-[var(--border)] rounded-es-md'
-                            }`}
-                          >
-                            <div className="text-[10px] font-semibold uppercase tracking-wide text-[var(--text-muted)] mb-1">
-                              {fromAdmin ? t.adminContactYou : (selected.name?.trim() || t.adminContactAnonymous)}
+                        <div key={item.id} className={sameSenderAsPrev ? 'mt-1' : 'mt-3 first:mt-0'}>
+                          {newDay && (
+                            <div className="flex justify-center my-2">
+                              <span className="text-[10px] font-semibold px-2.5 py-0.5 rounded-full bg-[var(--bg-elevated)] border border-[var(--border)] text-[var(--text-muted)]">
+                                {formatDate(item.created_at, lang, { weekday: 'short', day: 'numeric', month: 'short' })}
+                              </span>
                             </div>
-                            <p className="text-sm leading-relaxed whitespace-pre-wrap text-[var(--text-primary)]">
-                              {item.body}
-                            </p>
-                            <div className="text-[10px] text-[var(--text-muted)] mt-1.5">
-                              {item.created_at
-                                ? formatDateTime(item.created_at, lang)
-                                : ''}
+                          )}
+                          <div className={`flex ${fromAdmin ? 'justify-end' : 'justify-start'}`}>
+                            <div
+                              className={`max-w-[85%] sm:max-w-[75%] rounded-2xl px-3 py-1.5 border ${
+                                fromAdmin
+                                  ? 'bg-[var(--accent)]/15 border-[var(--accent)]/30 rounded-ee-md'
+                                  : 'bg-[var(--bg-elevated)] border-[var(--border)] rounded-es-md'
+                              }`}
+                            >
+                              {fromAdmin && !sameSenderAsPrev && (
+                                <div className="text-[10px] font-semibold text-[var(--accent)] mb-0.5">
+                                  {t.adminContactYou}
+                                </div>
+                              )}
+                              <p className="text-sm leading-relaxed whitespace-pre-wrap break-words text-[var(--text-primary)]">
+                                {item.body}
+                              </p>
+                              <div className="text-[10px] text-[var(--text-muted)] text-end leading-none mt-1" title={formatDateTime(item.created_at, lang)}>
+                                {item.created_at ? formatTime(item.created_at, lang, { hour: 'numeric', minute: '2-digit' }) : ''}
+                              </div>
                             </div>
                           </div>
                         </div>
@@ -530,24 +554,24 @@ export default function AdminContactMessages({
                 {/* Composer */}
                 <form
                   onSubmit={handleSendReply}
-                  className="p-3 sm:p-4 border-t border-[var(--border)] bg-[var(--bg-card)]"
+                  className="px-2.5 py-2 sm:p-3 border-t border-[var(--border)] bg-[var(--bg-card)]"
                 >
                   <label className="sr-only" htmlFor="admin-contact-reply">
                     {t.adminContactReplyPlaceholder}
                   </label>
-                  <div className="flex flex-col sm:flex-row gap-2">
+                  <div className="flex items-end gap-2">
                     <textarea
                       id="admin-contact-reply"
                       ref={replyInputRef}
                       value={replyDraft}
                       onChange={(e) => setReplyDraft(e.target.value)}
                       onKeyDown={(e) => {
-                        if (e.key === 'Enter' && !e.shiftKey) {
+                        if (e.key === 'Enter' && !e.shiftKey && !isNarrow()) {
                           e.preventDefault();
                           handleSendReply(e);
                         }
                       }}
-                      rows={2}
+                      rows={1}
                       maxLength={4000}
                       disabled={sending || selected.status === 'archived'}
                       placeholder={
@@ -555,20 +579,21 @@ export default function AdminContactMessages({
                           ? t.adminContactArchivedComposer
                           : t.adminContactReplyPlaceholder
                       }
-                      className="flex-1 min-h-[72px] resize-y rounded-xl border border-[var(--border)] bg-[var(--bg-surface)] px-3 py-2.5 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)]/40"
+                      className="flex-1 min-w-0 resize-none max-h-36 rounded-2xl border border-[var(--border)] bg-[var(--bg-surface)] px-3.5 py-2.5 text-sm leading-snug text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)]/40"
                     />
                     <button
                       type="submit"
                       disabled={sending || !replyDraft.trim() || selected.status === 'archived'}
-                      className="btn btn-primary text-sm py-2.5 px-4 gap-1.5 self-stretch sm:self-end shrink-0"
+                      className="btn btn-primary shrink-0 w-11 h-11 !p-0 rounded-full justify-center"
+                      title={t.adminContactSendReply}
+                      aria-label={t.adminContactSendReply}
                     >
                       {sending
                         ? <Loader2 className="w-4 h-4 animate-spin" />
-                        : <Send className="w-4 h-4" />}
-                      {t.adminContactSendReply}
+                        : <Send className="w-4 h-4 rtl:-scale-x-100" />}
                     </button>
                   </div>
-                  <p className="text-[10px] text-[var(--text-muted)] mt-2">
+                  <p className="hidden sm:block text-[10px] text-[var(--text-muted)] mt-1.5">
                     {t.adminContactReplyHint}
                   </p>
                 </form>
