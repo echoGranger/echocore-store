@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
   Archive,
+  ArchiveRestore,
   CheckCircle2,
   Loader2,
   Mail,
@@ -398,93 +399,92 @@ export default function AdminContactMessages({
                 <p>{t.adminContactSelectHint}</p>
               </div>
             ) : (
-              <div className="card p-0 overflow-hidden flex flex-col min-h-[420px] max-h-[min(720px,75vh)]">
-                {/* Header */}
-                <div className="p-4 sm:p-5 border-b border-[var(--border)] space-y-3">
-                  <button
-                    type="button"
-                    onClick={closeMessage}
-                    className="lg:hidden inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--accent)]"
-                  >
-                    <BackIcon className="w-4 h-4" aria-hidden="true" />
-                    {t.adminContactBackToList}
-                  </button>
-                  <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div>
-                      <h3 className="text-lg font-black">
-                        {selected.name?.trim() || t.adminContactAnonymous}
-                      </h3>
-                      <p className="text-sm text-[var(--text-sec)] mt-0.5" dir="ltr">
-                        {selected.email}
+              <div className="card p-0 overflow-hidden flex flex-col h-[calc(100dvh-18rem)] min-h-[360px] lg:h-auto lg:min-h-[420px] lg:max-h-[min(720px,75vh)]">
+                {/* Header — one compact bar so the conversation gets the space */}
+                <div className="px-3 py-2.5 sm:px-4 border-b border-[var(--border)]">
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={closeMessage}
+                      className="lg:hidden sam-send__icon-btn shrink-0"
+                      title={t.adminContactBackToList}
+                      aria-label={t.adminContactBackToList}
+                    >
+                      <BackIcon className="w-4 h-4" aria-hidden="true" />
+                    </button>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <h3 className="text-sm sm:text-base font-black truncate">
+                          {selected.name?.trim() || t.adminContactAnonymous}
+                        </h3>
+                        <span className={`shrink-0 text-[10px] leading-none px-1.5 py-1 rounded-full border ${statusTone(selected.status)}`}>
+                          {statusLabel(selected.status)}
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-[var(--text-muted)] truncate mt-0.5">
+                        <span dir="ltr">{selected.email}</span>
+                        {' · '}
+                        <User className="inline w-3 h-3 -mt-0.5" aria-hidden="true" />
+                        {' '}
+                        {selected.user_id ? t.adminContactRegisteredUser : t.adminContactGuest}
+                        {selected.created_at ? ` · ${formatDateTime(selected.created_at, lang)}` : ''}
                       </p>
                     </div>
-                    <span className={`text-xs px-2.5 py-1 rounded-full border ${statusTone(selected.status)}`}>
-                      {statusLabel(selected.status)}
-                    </span>
-                  </div>
-                  <div className="flex flex-wrap gap-3 text-xs text-[var(--text-muted)]">
-                    <span className="inline-flex items-center gap-1">
-                      <User className="w-3.5 h-3.5" />
-                      {selected.user_id
-                        ? t.adminContactRegisteredUser
-                        : t.adminContactGuest}
-                    </span>
-                    <span>
-                      {selected.created_at
-                        ? formatDateTime(selected.created_at, lang)
-                        : ''}
-                    </span>
+                    <div className="flex items-center gap-1 shrink-0">
+                      {selected.status === 'new' && (
+                        <button
+                          type="button"
+                          disabled={savingId === selected.id}
+                          onClick={() => setStatus(selected.id, 'read')}
+                          className="sam-send__icon-btn"
+                          title={t.adminContactMarkRead}
+                          aria-label={t.adminContactMarkRead}
+                        >
+                          {savingId === selected.id
+                            ? <Loader2 className="w-4 h-4 animate-spin" />
+                            : <CheckCircle2 className="w-4 h-4" />}
+                        </button>
+                      )}
+                      {selected.status !== 'archived' ? (
+                        <button
+                          type="button"
+                          disabled={savingId === selected.id}
+                          onClick={() => setStatus(selected.id, 'archived')}
+                          className="sam-send__icon-btn"
+                          title={t.adminContactArchive}
+                          aria-label={t.adminContactArchive}
+                        >
+                          <Archive className="w-4 h-4" />
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={savingId === selected.id}
+                          onClick={() => setStatus(selected.id, 'read')}
+                          className="sam-send__icon-btn"
+                          title={t.adminContactRestore}
+                          aria-label={t.adminContactRestore}
+                        >
+                          <ArchiveRestore className="w-4 h-4" />
+                        </button>
+                      )}
+                      <a
+                        href={`mailto:${String(selected.email || '').trim()}?subject=${encodeURIComponent(
+                          t.adminContactReplySubject || 'ECHOCORE',
+                        )}`}
+                        className="sam-send__icon-btn"
+                        title={t.adminContactEmailInstead}
+                        aria-label={t.adminContactEmailInstead}
+                      >
+                        <Mail className="w-4 h-4" />
+                      </a>
+                    </div>
                   </div>
                   {!selected.user_id && (
-                    <p className="text-xs text-amber-300/90 leading-relaxed">
+                    <p className="text-[11px] text-amber-300/90 leading-snug mt-1.5">
                       {t.adminContactGuestReplyHint}
                     </p>
                   )}
-                  <div className="flex flex-wrap gap-2">
-                    {selected.status === 'new' && (
-                      <button
-                        type="button"
-                        disabled={savingId === selected.id}
-                        onClick={() => setStatus(selected.id, 'read')}
-                        className="btn btn-secondary text-xs py-1.5 px-2.5 gap-1.5"
-                      >
-                        {savingId === selected.id
-                          ? <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                          : <CheckCircle2 className="w-3.5 h-3.5" />}
-                        {t.adminContactMarkRead}
-                      </button>
-                    )}
-                    {selected.status !== 'archived' && (
-                      <button
-                        type="button"
-                        disabled={savingId === selected.id}
-                        onClick={() => setStatus(selected.id, 'archived')}
-                        className="btn btn-secondary text-xs py-1.5 px-2.5 gap-1.5"
-                      >
-                        <Archive className="w-3.5 h-3.5" />
-                        {t.adminContactArchive}
-                      </button>
-                    )}
-                    {selected.status === 'archived' && (
-                      <button
-                        type="button"
-                        disabled={savingId === selected.id}
-                        onClick={() => setStatus(selected.id, 'read')}
-                        className="btn btn-secondary text-xs py-1.5 px-2.5 gap-1.5"
-                      >
-                        {t.adminContactRestore}
-                      </button>
-                    )}
-                    <a
-                      href={`mailto:${String(selected.email || '').trim()}?subject=${encodeURIComponent(
-                        t.adminContactReplySubject || 'ECHOCORE',
-                      )}`}
-                      className="btn btn-secondary text-xs py-1.5 px-2.5 gap-1.5"
-                    >
-                      <Mail className="w-3.5 h-3.5" />
-                      {t.adminContactEmailInstead}
-                    </a>
-                  </div>
                 </div>
 
                 {/* Chat timeline */}
