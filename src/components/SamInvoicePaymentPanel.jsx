@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { ExternalLink, Loader2, CheckCircle, Clock, AlertCircle } from 'lucide-react';
-import { verifyOrderInvoice, getSamInvoiceStatus } from '../lib/samApi';
+import { verifyOrderInvoice, getSamInvoiceStatus, isSamRateLimitedError } from '../lib/samApi';
+import { normalizeTransactionRef } from '../lib/transactionRef';
 import { formatInvoicePayLabel } from '../lib/rechargeCurrency';
 import { formatMessage, formatTime } from '../lib/i18n';
 import { closeSamPaymentWindow, openSamPaymentWindow } from '../lib/samPaymentPopup';
@@ -8,7 +9,10 @@ import { countdownTone, formatCountdown, msUntil } from '../lib/countdown';
 import { useNotify } from '../hooks/useNotify';
 import AlertBanner from './ui/AlertBanner';
 
+/** Our database is checked every 4s (the webhook updates it). */
 const POLL_MS = 4000;
+/** Sam itself at most every 30s: it allows only 5 ShamCash requests a minute. */
+const SAM_CHECK_MS = 30 * 1000;
 
 /** Live "time left to pay" for the invoice; turns amber, then red, near the end. */
 function InvoiceCountdown({ expiresAt, t = {}, lang = 'ar' }) {
@@ -57,6 +61,7 @@ export default function SamInvoicePaymentPanel({
   const [entityStatus, setEntityStatus] = useState(null);
   const [popupBlocked, setPopupBlocked] = useState(false);
   const paymentPopupRef = useRef(null);
+  const lastSamCheckRef = useRef(0);
 
   const samInvoiceId = invoice?.samInvoiceId;
   const paymentUrl = invoice?.paymentUrl;
@@ -87,8 +92,12 @@ export default function SamInvoicePaymentPanel({
   const pollStatus = useCallback(async () => {
     if (!samInvoiceId || status === 'paid' || status === 'expired') return;
 
+    const now = Date.now();
+    const checkSam = now - lastSamCheckRef.current >= SAM_CHECK_MS;
+    if (checkSam) lastSamCheckRef.current = now;
+
     try {
-      const result = await getSamInvoiceStatus(samInvoiceId);
+      const result = await getSamInvoiceStatus(samInvoiceId, { checkSam });
       if (
         result.status === 'paid'
         || result.orderStatus === 'completed'
@@ -138,7 +147,7 @@ export default function SamInvoicePaymentPanel({
   }, []);
 
   const handleVerify = async () => {
-    const ref = transactionRef.trim();
+    const ref = normalizeTransactionRef(transactionRef);
     if (!ref || !samInvoiceId) return;
 
     setVerifying(true);
@@ -153,6 +162,8 @@ export default function SamInvoicePaymentPanel({
       const msg = e.message || '';
       if (/EXPIRED/i.test(msg)) {
         handleExpired();
+      } else if (isSamRateLimitedError(e)) {
+        notifyError(t.samRateLimitedCustomer);
       } else {
         notifyError(msg || t.samInvoiceVerifyFailed);
       }
@@ -240,7 +251,7 @@ export default function SamInvoicePaymentPanel({
         <button
           type="button"
           onClick={handleVerify}
-          disabled={verifying || !transactionRef.trim()}
+          disabled={verifying || !normalizeTransactionRef(transactionRef)}
           className="btn btn-secondary w-full py-3 font-semibold flex items-center justify-center gap-2 disabled:opacity-50"
         >
           {verifying ? (

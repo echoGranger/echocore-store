@@ -35,6 +35,24 @@ import {
 import { decodeQrFromFile } from '../../lib/qrDecode';
 import { formatDateTime, formatMessage } from '../../lib/i18n';
 
+const AUTO_NAMES_SESSION_KEY = 'echocore.samAutoNamesTried';
+
+function readSessionFlag(key) {
+  try {
+    return window.sessionStorage.getItem(key) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function writeSessionFlag(key) {
+  try {
+    window.sessionStorage.setItem(key, '1');
+  } catch {
+    // Private mode: the in-memory ref still limits it to once per visit.
+  }
+}
+
 const SYRIATEL_PIN_RE = /^\d{4}$/;
 const SHAMCASH_ID_RE = /^[0-9a-f]{32}$/i;
 const CURRENCIES = ['USD', 'SYP', 'EUR'];
@@ -232,15 +250,22 @@ export default function AdminSamTransfer({
     return [...byKey.values()];
   }, [transfers]);
 
-  /** Fill in real account names from the ShamCash wallet history, once per visit. */
+  /**
+   * Fill in real account names from the ShamCash wallet history — only once the
+   * Favorites or History list is opened, and once per browser session: each
+   * lookup spends one of Sam's 5 ShamCash requests a minute.
+   */
   useEffect(() => {
     const wallet = samSettings?.sam_shamcash_wallet_identifier;
+    if (view !== 'saved' && view !== 'history') return;
     if (autoNamesTriedRef.current || !wallet || transfers.length === 0) return;
+    if (readSessionFlag(AUTO_NAMES_SESSION_KEY)) return;
     const unnamed = transfers.filter((tr) => tr.method !== 'syriatel'
       && tr.status === 'completed'
       && !names.has(samRecipientKey(tr.method, tr.recipientIdentifier)));
     if (unnamed.length === 0) return;
     autoNamesTriedRef.current = true;
+    writeSessionFlag(AUTO_NAMES_SESSION_KEY);
     (async () => {
       try {
         const { transactions } = await getSamWalletTransactions('shamcash', wallet, 'out');
@@ -254,7 +279,7 @@ export default function AdminSamTransfer({
         // Wallet history unavailable — names can still be typed by hand.
       }
     })();
-  }, [samSettings?.sam_shamcash_wallet_identifier, transfers, names]);
+  }, [samSettings?.sam_shamcash_wallet_identifier, transfers, names, view]);
 
   const saveName = async (nameMethod, identifier, label) => {
     const key = samRecipientKey(nameMethod, identifier);
@@ -323,7 +348,12 @@ export default function AdminSamTransfer({
       setAmount('');
       setNote('');
       setConfirming(false);
-      loadBalance();
+      // Take the amount off locally: re-reading the balance would spend another Sam request.
+      setBalances((prev) => (Array.isArray(prev)
+        ? prev.map((b) => (String(b.currency).toUpperCase() === currency
+          ? { ...b, amount: Math.max(0, (Number(b.amount) || 0) - amountNumber) }
+          : b))
+        : prev));
       await loadTransfers(1);
     } catch (err) {
       onError?.(mapSamTransferError(err, t));

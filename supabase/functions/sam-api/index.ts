@@ -62,7 +62,8 @@ async function resolveWebhookSecret(serviceClient: ReturnType<typeof createClien
 
 async function samFetch(apiKey: string, path: string, init: RequestInit = {}) {
   const headers = new Headers(init.headers);
-  headers.set('Authorization', `Bearer ${apiKey}`);
+  // /pay/... is Sam's public customer endpoint: no key, so it is not billed to our ShamCash quota.
+  if (!path.startsWith('/pay/')) headers.set('Authorization', `Bearer ${apiKey}`);
   headers.set('Accept', 'application/json');
   if (!headers.has('Content-Type') && init.body) {
     headers.set('Content-Type', 'application/json');
@@ -89,6 +90,35 @@ function samErrorMessage(data: Json, fallback: string, status = 0) {
   const raw = typeof data.raw === 'string' ? String(data.raw).slice(0, 300) : '';
   const detail = message || error || raw || (status ? `HTTP ${status}` : '') || fallback;
   return code ? `${code}: ${detail}` : detail;
+}
+
+/** Sam allows only 5 ShamCash requests per minute per account (undocumented). */
+const SAM_RATE_LIMIT_RETRY_SECONDS = 60;
+
+function isSamRateLimited(res: Response, data: Json) {
+  if (res.status === 429) return true;
+  if (data.code === 'RATE_LIMITED') return true;
+  const text = `${data.message ?? ''} ${data.error ?? ''} ${data.raw ?? ''}`;
+  return /RATE_LIMITED|الحد المسموح/.test(text);
+}
+
+function samRateLimitedResponse(extra: Json = {}) {
+  return jsonResponse({
+    success: false,
+    code: 'SAM_RATE_LIMITED',
+    message: 'Sam API allows 5 ShamCash requests per minute. Wait a minute and try again.',
+    retryAfterSeconds: SAM_RATE_LIMIT_RETRY_SECONDS,
+    ...extra,
+  }, 429);
+}
+
+/** Customers paste refs with Arabic digits, spaces or a leading '#'. */
+function normalizeTransactionRef(value: unknown): string {
+  return String(value ?? '')
+    .replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+    .replace(/[\u06F0-\u06F9]/g, (d) => String(d.charCodeAt(0) - 0x06F0))
+    .replace(/[\s\u200e\u200f\u202a-\u202e#]+/g, '')
+    .replace(/^[^0-9A-Za-z]+|[^0-9A-Za-z]+$/g, '');
 }
 
 // Map Sam API GET/POST invoice error codes to actionable messages + an uplevel
@@ -228,35 +258,6 @@ async function resolveTransferSourceIdentifier(
   const column = method === 'syriatel' ? 'sam_syriatel_wallet_identifier' : 'sam_shamcash_wallet_identifier';
   const value = data?.[column];
   return typeof value === 'string' && value.trim() ? value.trim() : null;
-}
-
-async function checkTransferSourceBalance(
-  apiKey: string,
-  method: string,
-  source: string,
-  currency: string,
-  amount: number,
-): Promise<{ ok: true } | { ok: false; message: string; code: string }> {
-  const path = `/v1/wallets/${method}/${encodeURIComponent(source)}/balance`;
-  const { res, data } = await samFetch(apiKey, path);
-  if (!res.ok) return { ok: true };
-
-  const balances = Array.isArray(data) ? data : [];
-  const entry = balances.find(
-    (b) => String((b as Json).currency || '').toUpperCase() === currency,
-  ) as Json | undefined;
-  if (!entry) return { ok: true };
-
-  const available = Number(entry.amount ?? entry.balance ?? 0);
-  if (Number.isFinite(available) && available > 0 && available < amount) {
-    return {
-      ok: false,
-      message: `Insufficient ${currency} balance in the source wallet (${available.toFixed(2)} available).`,
-      code: 'SAM_INSUFFICIENT_BALANCE',
-    };
-  }
-
-  return { ok: true };
 }
 
 function buildWebhookUrl(supabaseUrl: string, token: string) {
@@ -821,6 +822,7 @@ Deno.serve(async (req) => {
       });
 
       if (!res.ok) {
+        if (isSamRateLimited(res, data)) return samRateLimitedResponse();
         const mapped = mapSamInvoiceError(data, 'Failed to create invoice');
         return jsonResponse({
           success: false,
@@ -880,7 +882,7 @@ Deno.serve(async (req) => {
 
     if (action === 'verifyInvoice') {
       const samInvoiceId = String(body.samInvoiceId || '').trim();
-      const transactionRef = String(body.transactionRef || '').trim();
+      const transactionRef = normalizeTransactionRef(body.transactionRef);
 
       if (!samInvoiceId || !transactionRef) {
         return jsonResponse({ success: false, message: 'samInvoiceId and transactionRef required' }, 400);
@@ -920,6 +922,7 @@ Deno.serve(async (req) => {
       }
 
       if (!res.ok) {
+        if (isSamRateLimited(res, data)) return samRateLimitedResponse({ verified: false });
         return jsonResponse({ success: false, message: samErrorMessage(data, 'Verification failed') }, res.status);
       }
 
@@ -1013,7 +1016,9 @@ Deno.serve(async (req) => {
         return jsonResponse({ success: false, message: 'Invoice not found' }, 404);
       }
 
-      if (row.status === 'pending') {
+      // The webhook keeps our row current; ask Sam only when the client says so
+      // (the payment page does it at most every 30s) to save the ShamCash quota.
+      if (row.status === 'pending' && body.checkSam === true) {
         const { res, data } = await samFetch(apiKey, `/pay/${encodeURIComponent(samInvoiceId)}`);
         if (res.ok && data.status === 'paid' && (!data.currency || String(data.currency) === String(row.currency))) {
           const parsed = parsePaidAmount(data as Json, row.amount);
@@ -1326,6 +1331,7 @@ Deno.serve(async (req) => {
       `/v1/wallets/${provider}/${encodeURIComponent(identifier)}/transactions${query}`,
     );
     if (!res.ok) {
+      if (isSamRateLimited(res, data)) return samRateLimitedResponse();
       return jsonResponse({ success: false, message: samErrorMessage(data, 'Failed to read wallet transactions') }, res.status);
     }
 
@@ -1341,6 +1347,7 @@ Deno.serve(async (req) => {
   if (action === 'listWallets') {
     const { res, data } = await samFetch(apiKey, '/v1/wallets');
     if (!res.ok) {
+      if (isSamRateLimited(res, data)) return samRateLimitedResponse();
       return jsonResponse({ success: false, message: samErrorMessage(data, 'Failed to list wallets') }, res.status);
     }
     return jsonResponse({ success: true, wallets: data });
@@ -1358,6 +1365,7 @@ Deno.serve(async (req) => {
 
     const { res, data } = await samFetch(apiKey, `/v1/wallets/${provider}/${encodeURIComponent(identifier)}/balance`);
     if (!res.ok) {
+      if (isSamRateLimited(res, data)) return samRateLimitedResponse();
       return jsonResponse({ success: false, message: samErrorMessage(data, 'Failed to read balance') }, res.status);
     }
     return jsonResponse({ success: true, balances: data });
@@ -1366,6 +1374,7 @@ Deno.serve(async (req) => {
   if (action === 'getAllWalletBalances') {
     const { res, data } = await samFetch(apiKey, '/v1/wallets');
     if (!res.ok) {
+      if (isSamRateLimited(res, data)) return samRateLimitedResponse();
       return jsonResponse({ success: false, message: samErrorMessage(data, 'Failed to list wallets') }, res.status);
     }
 
@@ -1542,12 +1551,6 @@ Deno.serve(async (req) => {
       return jsonResponse({ success: false, message }, 400);
     }
 
-    const balanceCheck = await checkTransferSourceBalance(apiKey, method, source, currency, amount);
-    if (!balanceCheck.ok) {
-      await recordAttempt('failed', balanceCheck.message);
-      return jsonResponse({ success: false, message: balanceCheck.message, code: balanceCheck.code }, 400);
-    }
-
     const { res, data } = await samFetch(apiKey, `/v1/wallets/${method}/${encodeURIComponent(source)}/transfer`, {
       method: 'POST',
       body: JSON.stringify(transferBody),
@@ -1557,6 +1560,7 @@ Deno.serve(async (req) => {
       const mapped = mapSamTransferError(data as Json, 'Failed to send transfer', res.status);
       const detail = samErrorMessage(data as Json, mapped.message, res.status);
       await recordAttempt('failed', detail);
+      if (isSamRateLimited(res, data as Json)) return samRateLimitedResponse();
       return jsonResponse({ success: false, message: mapped.message, code: mapped.code, samCode: mapped.samCode }, res.status);
     }
 

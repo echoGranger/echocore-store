@@ -1,11 +1,14 @@
 import { FunctionsHttpError } from '@supabase/supabase-js';
 import { supabase } from './supabase';
+import { normalizeTransactionRef } from './transactionRef';
 
 async function parseInvokeError(error) {
   let message = error.message || 'Sam API request failed';
+  let code = null;
   if (error instanceof FunctionsHttpError && error.context) {
     try {
       const body = await error.context.json();
+      if (typeof body?.code === 'string') code = body.code;
       if (body?.message) message = body.message;
       else if (typeof body?.error === 'string') message = body.error;
     } catch {
@@ -18,15 +21,18 @@ async function parseInvokeError(error) {
     }
   }
   if (/unauthorized|admin only|jwt/i.test(message)) {
-    return 'Admin session expired or access denied. Log out, log back in as admin, then retry.';
+    return { message: 'Admin session expired or access denied. Log out, log back in as admin, then retry.', code };
   }
-  return message;
+  return { message, code };
 }
 
 async function invokeSamApi(body) {
   const { data, error } = await supabase.functions.invoke('sam-api', { body });
   if (error) {
-    throw new Error(await parseInvokeError(error));
+    const parsed = await parseInvokeError(error);
+    const err = new Error(parsed.message);
+    if (parsed.code) err.code = parsed.code;
+    throw err;
   }
   if (data?.success === false) {
     const err = new Error(data.message || 'Sam API request failed');
@@ -135,15 +141,25 @@ export async function verifyOrderInvoice(samInvoiceId, transactionRef) {
   const data = await invokeSamApi({
     action: 'verifyInvoice',
     samInvoiceId,
-    transactionRef: String(transactionRef || '').trim(),
+    transactionRef: normalizeTransactionRef(transactionRef),
   });
   return data;
 }
 
-export async function getSamInvoiceStatus(samInvoiceId) {
+/** Sam allows 5 ShamCash requests a minute; true when Sam refused for that. */
+export function isSamRateLimitedError(err) {
+  return err?.code === 'SAM_RATE_LIMITED' || /RATE_LIMITED|الحد المسموح/.test(String(err?.message || ''));
+}
+
+/**
+ * Invoice status from our database (the webhook keeps it current).
+ * Pass checkSam: true to also ask Sam — the payment page does that at most every 30s.
+ */
+export async function getSamInvoiceStatus(samInvoiceId, { checkSam = false } = {}) {
   const data = await invokeSamApi({
     action: 'getInvoiceStatus',
     samInvoiceId,
+    checkSam: checkSam === true,
   });
   return data;
 }
@@ -273,6 +289,10 @@ export async function clearSamTransfers() {
 /** Map Sam API / edge transfer errors to localized copy. */
 export function mapSamTransferError(err, t = {}) {
   const code = String(err?.code || err?.samCode || '').toUpperCase();
+
+  if (code === 'SAM_RATE_LIMITED' || code === 'RATE_LIMITED' || isSamRateLimitedError(err)) {
+    return t.samRateLimitedAdmin || t.samSendFailed || 'Sam allows 5 ShamCash requests per minute. Wait a minute and try again.';
+  }
 
   if (code === 'SAM_NOT_CONFIGURED') {
     return t.samSendSourceMissing || t.samSendFailed || 'Source wallet is not configured';

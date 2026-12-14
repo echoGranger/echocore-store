@@ -27,6 +27,8 @@ export const adminDashTranslations = {
     adminContactBackToList: 'كل الرسائل',
     adminThemeFoldPresets: 'ثيمات جاهزة',
     adminThemeFoldColors: 'ألوان مخصصة',
+    samRateLimitedAdmin: 'Sam API يسمح بـ 5 طلبات شام كاش فقط في الدقيقة. انتظر دقيقة ثم حاول مجدداً.',
+    samRateLimitedCustomer: 'محاولات كثيرة خلال وقت قصير. انتظر دقيقة ثم اضغط تحقق مرة أخرى.',
   },
   en: {
     adminStoreTab: 'Store',
@@ -55,5 +57,7 @@ export const adminDashTranslations = {
     adminContactBackToList: 'All messages',
     adminThemeFoldPresets: 'Ready-made themes',
     adminThemeFoldColors: 'Custom colors',
+    samRateLimitedAdmin: 'Sam API allows only 5 ShamCash requests per minute. Wait a minute and try again.',
+    samRateLimitedCustomer: 'Too many attempts in a short time. Wait a minute, then tap verify again.',
   },
 };

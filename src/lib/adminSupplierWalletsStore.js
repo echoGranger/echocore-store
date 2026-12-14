@@ -24,6 +24,8 @@ let hasFetched = false;
 let g2InFlight = false;
 let samInFlight = false;
 let pollTimer = null;
+let pollIntervalInUse = 0;
+let visibilityHooked = false;
 
 function getMergedWatcherOptions() {
   const options = [...watchers.values()];
@@ -32,7 +34,7 @@ function getMergedWatcherOptions() {
     cacheKey: options[0]?.cacheKey || SUPPLIER_WALLETS_CACHE_KEY,
     fetchOnMount: options.some((entry) => entry.fetchOnMount !== false),
     staleAfterMs: Math.min(...options.map((entry) => entry.staleAfterMs ?? DEFAULT_STALE_MS)),
-    // Prefer the largest requested interval; default 1 minute when any watcher wants polling.
+    // Prefer the largest requested interval; default DEFAULT_POLL_MS when any watcher wants polling.
     pollIntervalMs: Math.max(
       0,
       ...options.map((entry) => (
@@ -85,10 +87,30 @@ function clearPollTimer() {
   }
 }
 
+function isPageHidden() {
+  return typeof document !== 'undefined' && document.hidden;
+}
+
+/** Back on a tab that was hidden: refresh once if the last poll was skipped. */
+function onVisibilityChange() {
+  if (isPageHidden() || !pollIntervalInUse || watchers.size === 0) return;
+  if (isSupplierWalletsCacheStale(snapshot.fetchedAt, pollIntervalInUse)) {
+    refreshSupplierWallets({ silent: true });
+  }
+}
+
 function ensurePollTimer(intervalMs = 0) {
   clearPollTimer();
+  pollIntervalInUse = 0;
   if (!intervalMs || intervalMs <= 0 || watchers.size === 0) return;
+  pollIntervalInUse = intervalMs;
+  if (!visibilityHooked && typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    visibilityHooked = true;
+  }
   pollTimer = window.setInterval(() => {
+    // Hidden tabs (a phone in a pocket, a background tab) don't spend Sam's quota.
+    if (isPageHidden()) return;
     refreshSupplierWallets({ silent: true });
   }, intervalMs);
 }

@@ -194,7 +194,8 @@ export default function AdminOverviewPanel({
             bare
             onError={(msg) => { if (msg) onNotify?.(msg, 'error'); }}
             onSuccess={(msg) => { if (msg) onNotify?.(msg, 'success'); }}
-            onTransferComplete={() => refreshSupplierWallets?.()}
+            // Wait out Sam's one-minute window (5 ShamCash requests) before re-reading balances.
+            onTransferComplete={() => window.setTimeout(() => refreshSupplierWallets?.(), 70 * 1000)}
           />
         </AdminDashSection>
       )}

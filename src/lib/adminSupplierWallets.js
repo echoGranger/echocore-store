@@ -6,10 +6,13 @@ import { normalizeSamBalances } from './samWalletFormat';
 export const SUPPLIER_WALLETS_CACHE_KEY = 'supplier';
 const STORAGE_PREFIX = 'echocore-supplier-wallets';
 
-/** Poll while admin UI is open */
-export const DEFAULT_POLL_MS = 60 * 1000;
+/**
+ * Poll while admin UI is open. Every refresh reads the Sam wallet balances, and
+ * Sam allows only 5 ShamCash requests a minute, so keep this slow.
+ */
+export const DEFAULT_POLL_MS = 5 * 60 * 1000;
 /** Treat cache older than this as stale on mount */
-export const DEFAULT_STALE_MS = 45 * 1000;
+export const DEFAULT_STALE_MS = 2 * 60 * 1000;
 
 export function emptySupplierWalletsSnapshot() {
   return {

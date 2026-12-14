@@ -7,8 +7,9 @@ import {
   writeSamWalletsCache,
 } from '../lib/adminWalletCache';
 
-const DEFAULT_STALE_MS = 45 * 1000;
-const DEFAULT_POLL_MS = 60 * 1000;
+// Each refresh spends Sam's ShamCash quota (5 requests a minute): keep it slow.
+const DEFAULT_STALE_MS = 2 * 60 * 1000;
+const DEFAULT_POLL_MS = 5 * 60 * 1000;
 
 function normalizeWalletRows(wallets) {
   if (!Array.isArray(wallets)) return [];
@@ -165,6 +166,7 @@ export function useAdminSamWallets(enabled, {
     if (!pollIntervalMs || pollIntervalMs <= 0) return undefined;
 
     const timer = window.setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
       refresh({ silent: true });
     }, pollIntervalMs);
 
