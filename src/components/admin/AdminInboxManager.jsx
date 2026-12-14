@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Bell, ChevronDown, ExternalLink, FileText, Eye, Megaphone, RefreshCw, ShoppingCart, Wallet } from 'lucide-react';
+import { Bell, ExternalLink, FileText, Eye, RefreshCw, ShoppingCart } from 'lucide-react';
 import { Spinner } from '../routing/PageLoader';
-import AdminAnnouncementsManager from './AdminAnnouncementsManager';
 import InboxNotificationRow from '../notifications/InboxNotificationRow';
 import InboxPager from '../notifications/InboxPager';
 import InboxSearchBar from '../notifications/InboxSearchBar';
@@ -40,7 +39,6 @@ export default function AdminInboxManager({
   const [activeFilter, setActiveFilter] = useState(INBOX_FILTER_IDS.UNREAD);
   const [searchQuery, setSearchQuery] = useState('');
   const [page, setPage] = useState(1);
-  const [announcementsExpanded, setAnnouncementsExpanded] = useState(false);
 
   useEffect(() => {
     onRefresh?.();
@@ -104,69 +102,38 @@ export default function AdminInboxManager({
 
   return (
     <div className="space-y-4" dir={textDir}>
-      <div className="card p-4 sm:p-5">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-          <div className="flex items-start gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-xl bg-[var(--accent)]/15 flex items-center justify-center text-[var(--accent)] flex-shrink-0">
-              <Bell className="w-5 h-5" />
-            </div>
-            <div className="min-w-0">
-              <h2 className="text-lg font-black">{t.adminInboxTitle}</h2>
-              <p className="text-sm text-[var(--text-sec)] mt-1 leading-relaxed">{t.adminInboxDesc}</p>
-              {notifications.length > 0 && (
-                <p className="text-xs text-[var(--text-muted)] mt-2">
-                  {formatMessage(t.inboxShowingCount, {
-                    shown: pagination.total,
-                    total: notifications.length,
-                  })}
-                  {activityUnread > 0 && (
-                    <>
-                      {' · '}
-                      {formatMessage(t.adminInboxUnreadActivity, { count: activityUnread })}
-                    </>
-                  )}
-                </p>
-              )}
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
+      <div className="card p-3 sm:p-5">
+        <div className="flex items-center justify-between gap-2 mb-2">
+          <p className="text-xs text-[var(--text-muted)] min-w-0">
+            {notifications.length > 0 && formatMessage(t.inboxShowingCount, {
+              shown: pagination.total,
+              total: notifications.length,
+            })}
+            {activityUnread > 0 && (
+              <span className="text-amber-300 font-semibold">
+                {' · '}
+                {formatMessage(t.adminInboxUnreadActivity, { count: activityUnread })}
+              </span>
+            )}
+          </p>
+          <div className="flex items-center gap-1.5 shrink-0">
             {activeFilter === INBOX_FILTER_IDS.ANNOUNCEMENTS && (
               <a
                 href="/announcements"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="action-chip gap-1.5 text-xs"
+                className="sam-send__icon-btn"
                 title={t.adminAnnouncementsPreviewHint}
+                aria-label={t.adminAnnouncementsPreview}
               >
-                <Eye className="w-3.5 h-3.5" />
-                {t.adminAnnouncementsPreview}
+                <Eye className="w-4 h-4" />
               </a>
             )}
-            <button
-              type="button"
-              onClick={() => navigate(getAdminDashboardPath('orders'))}
-              className="action-chip gap-1.5 text-xs"
-              title={t.adminInboxOpenOrdersHint}
-            >
-              <ShoppingCart className="w-3.5 h-3.5" />
-              {formatMessage(t.adminInboxOpenQueue, { queue: t.ordersTab })}
-            </button>
-            <button
-              type="button"
-              onClick={() => navigate(getAdminDashboardPath('recharges'))}
-              className="action-chip gap-1.5 text-xs"
-              title={t.adminInboxOpenRechargesHint}
-            >
-              <Wallet className="w-3.5 h-3.5" />
-              {formatMessage(t.adminInboxOpenQueue, { queue: t.rechargesTab })}
-            </button>
-            <button type="button" onClick={onRefresh} className="action-chip gap-1.5 text-xs">
-              <RefreshCw className="w-3.5 h-3.5" />
-              {t.refresh}
+            <button type="button" onClick={onRefresh} className="sam-send__icon-btn" title={t.refresh} aria-label={t.refresh}>
+              <RefreshCw className="w-4 h-4" />
             </button>
             {unreadCount > 0 && (
-              <button type="button" onClick={onMarkAllRead} className="btn btn-secondary text-xs py-2 px-3">
+              <button type="button" onClick={onMarkAllRead} className="btn btn-secondary text-xs py-1.5 px-2.5">
                 {t.markAllRead}
               </button>
             )}
@@ -180,7 +147,7 @@ export default function AdminInboxManager({
           id="admin-inbox-search"
         />
 
-        <div className="inbox-filter-bar mt-4" role="tablist" aria-label={t.inboxFilterLabel}>
+        <div className="inbox-filter-bar admin-chip-row mt-3" role="tablist" aria-label={t.inboxFilterLabel}>
           {filterOptions.map((option) => {
             const count = countInboxFilterMatches(notifications, option.id);
             const active = activeFilter === option.id;
@@ -296,49 +263,6 @@ export default function AdminInboxManager({
         </>
       )}
 
-      {/* Expandable Announcements Section */}
-      <div className="mt-8 border border-[var(--border)] rounded-2xl bg-[var(--surface-card)] overflow-hidden">
-        <button
-          type="button"
-          onClick={() => setAnnouncementsExpanded((prev) => !prev)}
-          className="w-full flex items-center justify-between p-4 sm:p-5 text-start hover:bg-[var(--surface-hover)]/40 transition-colors"
-          aria-expanded={announcementsExpanded}
-        >
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="w-9 h-9 rounded-xl bg-amber-500/10 text-amber-400 flex items-center justify-center shrink-0">
-              <Megaphone className="w-5 h-5" />
-            </div>
-            <div className="min-w-0">
-              <h3 className="font-bold text-sm sm:text-base text-[var(--text)]">
-                {t.adminAnnouncementsTab || 'Announcements'}
-              </h3>
-              <p className="text-xs text-[var(--text-sec)] truncate mt-0.5">
-                {t.adminAnnouncementsSub || t.announcementsSub || 'Manage system broadcasts and customer notices'}
-              </p>
-            </div>
-          </div>
-          <div className="flex items-center gap-2 shrink-0">
-            <span className="text-xs font-semibold text-[var(--text-sec)] hidden sm:inline">
-              {announcementsExpanded ? (t.collapseShort || 'Collapse') : (t.expandShort || 'Expand')}
-            </span>
-            <ChevronDown
-              className={`w-5 h-5 text-[var(--text-sec)] transition-transform duration-200 ${
-                announcementsExpanded ? 'rotate-180' : ''
-              }`}
-            />
-          </div>
-        </button>
-
-        {announcementsExpanded && (
-          <div className="border-t border-[var(--border)] p-4 sm:p-6 bg-[var(--surface)]/30">
-            <AdminAnnouncementsManager
-              t={t}
-              lang={lang}
-              onMarkRead={onMarkRead}
-            />
-          </div>
-        )}
-      </div>
     </div>
   );
 }

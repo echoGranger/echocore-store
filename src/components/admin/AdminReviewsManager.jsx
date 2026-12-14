@@ -1,6 +1,5 @@
 import { useState, useEffect } from 'react';
 import {
-  MessageSquare,
   Loader2,
   CheckCircle,
   AlertCircle,
@@ -156,16 +155,10 @@ export default function AdminReviewsManager({ t = {}, onChanged }) {
   }
 
   return (
-    <div className="space-y-6">
-      <div className="card p-5 sm:p-6">
-        <div className="flex flex-wrap items-start justify-between gap-4 mb-5">
-          <div>
-            <h2 className="text-xl font-black flex items-center gap-2">
-              <MessageSquare className="w-5 h-5 text-[var(--accent)]" />
-              {t.reviewsAdminTitle}
-            </h2>
-            <p className="text-sm text-[var(--text-sec)] mt-1">{t.reviewsAdminHelp}</p>
-          </div>
+    <div className="space-y-4 sm:space-y-6">
+      <div className="card p-3 sm:p-6">
+        <div className="flex flex-wrap items-start justify-between gap-3 mb-4">
+          <p className="hidden sm:block text-sm text-[var(--text-sec)] min-w-0">{t.reviewsAdminHelp}</p>
           <div className="flex flex-wrap gap-2">
             {seedCount > 0 && (
               <button type="button" onClick={handleClearSeeds} className="action-chip gap-2 text-sm text-amber-300 border-amber-500/30">

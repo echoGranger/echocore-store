@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
-  Handshake,
   Layers,
   Loader2,
   Pencil,
@@ -303,17 +302,9 @@ export default function AdminPartnersManager({ t = {}, lang = 'ar', onNotify }) 
   }
 
   return (
-    <div className="space-y-6 animate-fade-in">
+    <div className="space-y-4 sm:space-y-6 animate-fade-in">
       <header className="admin-apis-hero">
-        <div className="admin-apis-hero__lead">
-          <span className="admin-apis-hero__badge" aria-hidden>
-            <Handshake className="w-5 h-5" />
-          </span>
-          <div className="min-w-0">
-            <h2 className="admin-apis-hero__title">{t.partnersTab}</h2>
-            <p className="admin-apis-hero__desc">{t.partnersIntro}</p>
-          </div>
-        </div>
+        <p className="hidden sm:block admin-apis-hero__desc">{t.partnersIntro}</p>
 
         <div className="admin-partners-stats">
           <StatChip icon={Layers} value={activeTiers} label={t.partnerStatsTiers} />

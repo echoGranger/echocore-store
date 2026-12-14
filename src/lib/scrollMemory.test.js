@@ -20,6 +20,7 @@ describe('scrollMemory', () => {
     expect(pickScrollTarget('PUSH', 900)).toBe(0);
     expect(pickScrollTarget('REPLACE', 900)).toBe(0);
     expect(pickScrollTarget('REPLACE', 900, { samePath: true })).toBeNull();
+    expect(pickScrollTarget('PUSH', 900, { samePath: true })).toBeNull();
   });
 
   it('saves and reads positions per history entry', () => {

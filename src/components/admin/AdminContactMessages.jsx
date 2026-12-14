@@ -8,6 +8,8 @@ import {
   MessageSquare,
   RefreshCw,
   Send,
+  ArrowLeft,
+  ArrowRight,
   User,
 } from 'lucide-react';
 import { Spinner } from '../routing/PageLoader';
@@ -22,6 +24,11 @@ import { getAdminDashboardPath } from '../../lib/adminRoutes';
 import AlertBanner from '../ui/AlertBanner';
 import { formatNotificationRelativeTime } from '../../lib/notificationTime';
 import { formatDateTime } from '../../lib/i18n';
+
+/** Messages shown before "show more" — the full 200 made the page ~9 phone screens. */
+const LIST_PAGE = 20;
+
+const isNarrow = () => typeof window !== 'undefined' && window.matchMedia('(max-width: 1023px)').matches;
 
 function statusTone(status) {
   if (status === 'new') return 'bg-sky-500/15 text-sky-300 border-sky-500/30';
@@ -50,6 +57,9 @@ export default function AdminContactMessages({
   const [replies, setReplies] = useState([]);
   const [replyDraft, setReplyDraft] = useState('');
   const [sending, setSending] = useState(false);
+  const [visibleCount, setVisibleCount] = useState(LIST_PAGE);
+  // True when we pushed the open message onto history ourselves (so "back to list" can pop it)
+  const pushedOpenRef = useRef(false);
 
   const highlightId = useMemo(() => {
     const fromQuery = new URLSearchParams(location.search).get('message');
@@ -99,6 +109,18 @@ export default function AdminContactMessages({
       setError((prev) => prev || (t.adminContactNotFound || ''));
     }
   }, [highlightId, messages, loading, t.adminContactNotFound]);
+
+  // Phone Back (or the close button) drops ?message= → back to the list
+  useEffect(() => {
+    if (!highlightId) {
+      pushedOpenRef.current = false;
+      setSelectedId(null);
+    }
+  }, [highlightId]);
+
+  useEffect(() => {
+    setVisibleCount(LIST_PAGE);
+  }, [filter]);
 
   const loadThread = useCallback(async (messageId) => {
     if (!messageId) {
@@ -181,6 +203,7 @@ export default function AdminContactMessages({
   );
 
   const selectMessage = (rowId) => {
+    if (!selectedId) pushedOpenRef.current = true;
     setSelectedId(rowId);
     setReplyDraft('');
     navigate(
@@ -188,12 +211,24 @@ export default function AdminContactMessages({
         pathname: getAdminDashboardPath('contact'),
         search: `?message=${encodeURIComponent(rowId)}`,
       },
-      { replace: true, state: { highlightContactMessageId: rowId } },
+      // Push (not replace) so the phone's Back button closes the message and returns to the list
+      { replace: String(selectedId || '') !== '', state: { highlightContactMessageId: rowId } },
     );
+    if (isNarrow()) window.scrollTo({ top: 0, behavior: 'auto' });
     window.requestAnimationFrame(() => {
-      replyInputRef.current?.focus();
+      if (!isNarrow()) replyInputRef.current?.focus();
     });
   };
+
+  const closeMessage = () => {
+    if (pushedOpenRef.current) {
+      pushedOpenRef.current = false;
+      navigate(-1);
+      return;
+    }
+    navigate(getAdminDashboardPath('contact'), { replace: true });
+  };
+  const BackIcon = lang === 'ar' ? ArrowRight : ArrowLeft;
 
   const setStatus = async (id, status) => {
     setSavingId(id);
@@ -256,31 +291,19 @@ export default function AdminContactMessages({
 
   return (
     <div className="space-y-4" dir={textDir}>
-      <div className="card p-4 sm:p-5">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-          <div className="flex items-start gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-xl bg-[var(--accent)]/15 flex items-center justify-center text-[var(--accent)] flex-shrink-0">
-              <MessageSquare className="w-5 h-5" />
-            </div>
-            <div className="min-w-0">
-              <h2 className="text-lg font-black">{t.adminContactTitle}</h2>
-              <p className="text-sm text-[var(--text-sec)] mt-1 leading-relaxed">
-                {t.adminContactDesc}
-              </p>
-              {newCount > 0 && (
-                <p className="text-xs text-sky-300 mt-2">
-                  {t.adminContactNewCount?.replace('{count}', String(newCount))}
-                </p>
-              )}
-            </div>
-          </div>
-          <button type="button" onClick={load} className="action-chip gap-1.5 text-xs self-start">
-            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-            {t.refresh}
+      <div className={`card p-3 sm:p-5${selected ? ' hidden lg:block' : ''}`}>
+        <div className="flex items-center justify-between gap-3">
+          <p className="text-xs text-[var(--text-sec)] min-w-0">
+            {newCount > 0
+              ? <span className="text-sky-300 font-semibold">{t.adminContactNewCount?.replace('{count}', String(newCount))}</span>
+              : t.adminContactDesc}
+          </p>
+          <button type="button" onClick={load} className="sam-send__icon-btn shrink-0" title={t.refresh} aria-label={t.refresh}>
+            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
           </button>
         </div>
 
-        <div className="inbox-filter-bar mt-4" role="tablist">
+        <div className="inbox-filter-bar admin-chip-row mt-3" role="tablist">
           {[
             { id: 'all', label: t.adminContactFilterAll },
             { id: 'new', label: t.adminContactStatusNew },
@@ -321,15 +344,15 @@ export default function AdminContactMessages({
         </div>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-5 gap-4">
-          <div className="lg:col-span-2 space-y-2">
-            {filtered.map((row) => {
+          <div className={`lg:col-span-2 space-y-1.5${selected ? ' hidden lg:block' : ''}`}>
+            {filtered.slice(0, visibleCount).map((row) => {
               const active = String(row.id) === String(selectedId);
               return (
                 <button
                   key={row.id}
                   type="button"
                   onClick={() => selectMessage(row.id)}
-                  className={`w-full text-start card p-3.5 border transition-colors ${
+                  className={`w-full text-start card px-3 py-2.5 border transition-colors ${
                     active
                       ? 'border-[var(--accent)]/50 bg-[var(--accent)]/8'
                       : row.status === 'new'
@@ -337,31 +360,38 @@ export default function AdminContactMessages({
                         : 'border-[var(--border)]'
                   }`}
                 >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <div className="text-sm font-bold truncate">
-                        {row.name?.trim() || t.adminContactAnonymous}
-                      </div>
-                      <div className="text-xs text-[var(--text-sec)] mt-0.5 truncate" dir="ltr">
-                        {row.email}
-                      </div>
-                    </div>
-                    <span className={`text-[10px] px-2 py-0.5 rounded-full border shrink-0 ${statusTone(row.status)}`}>
-                      {statusLabel(row.status)}
+                  <div className="flex items-center gap-2">
+                    {row.status === 'new' && <span className="w-2 h-2 rounded-full bg-sky-400 shrink-0" aria-label={statusLabel(row.status)} />}
+                    <span className={`text-sm truncate flex-1 min-w-0 ${row.status === 'new' ? 'font-bold' : 'font-semibold text-[var(--text-sec)]'}`}>
+                      {row.name?.trim() || t.adminContactAnonymous}
+                    </span>
+                    {row.status === 'archived' && (
+                      <span className={`text-[10px] px-2 py-0.5 rounded-full border shrink-0 ${statusTone(row.status)}`}>
+                        {statusLabel(row.status)}
+                      </span>
+                    )}
+                    <span className="text-[10px] text-[var(--text-muted)] shrink-0">
+                      {formatNotificationRelativeTime(row.created_at, t)}
                     </span>
                   </div>
-                  <p className="text-xs text-[var(--text-muted)] mt-2 line-clamp-2 leading-relaxed">
+                  <p className="text-xs text-[var(--text-muted)] mt-1 truncate leading-relaxed">
                     {row.message}
-                  </p>
-                  <p className="text-[10px] text-[var(--text-muted)] mt-2">
-                    {formatNotificationRelativeTime(row.created_at, t)}
                   </p>
                 </button>
               );
             })}
+            {filtered.length > visibleCount && (
+              <button
+                type="button"
+                onClick={() => setVisibleCount((n) => n + LIST_PAGE)}
+                className="btn btn-secondary w-full text-sm"
+              >
+                {t.showMorePlain} ({filtered.length - visibleCount})
+              </button>
+            )}
           </div>
 
-          <div className="lg:col-span-3 scroll-mt-24" id="admin-contact-detail">
+          <div className={`lg:col-span-3 scroll-mt-24${selected ? '' : ' hidden lg:block'}`} id="admin-contact-detail">
             {!selected ? (
               <div className="card p-10 text-center text-[var(--text-sec)] h-full min-h-[240px] flex flex-col items-center justify-center">
                 <Mail className="w-9 h-9 mb-3 opacity-35" />
@@ -371,6 +401,14 @@ export default function AdminContactMessages({
               <div className="card p-0 overflow-hidden flex flex-col min-h-[420px] max-h-[min(720px,75vh)]">
                 {/* Header */}
                 <div className="p-4 sm:p-5 border-b border-[var(--border)] space-y-3">
+                  <button
+                    type="button"
+                    onClick={closeMessage}
+                    className="lg:hidden inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--accent)]"
+                  >
+                    <BackIcon className="w-4 h-4" aria-hidden="true" />
+                    {t.adminContactBackToList}
+                  </button>
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
                       <h3 className="text-lg font-black">

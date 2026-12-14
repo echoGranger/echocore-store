@@ -55,7 +55,7 @@ export function readScrollPosition(key) {
  */
 export function pickScrollTarget(navigationType, saved, { samePath = false } = {}) {
   if (navigationType === 'POP') return saved != null ? saved : 0;
-  // A REPLACE on the same path is a filter/query tweak (?status=…) — keep the reader in place
-  if (navigationType === 'REPLACE' && samePath) return null;
+  // Same path, new query (?status=…, ?message=…) is a filter/selection tweak — keep the reader in place
+  if (samePath) return null;
   return 0;
 }

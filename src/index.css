@@ -11867,3 +11867,44 @@ html :is(a, button, input, select, textarea, summary, [role='button'], [role='ta
   .tg-invite__panel,
   .tg-invite__orbit { animation: none; }
 }
+
+/* ── Admin theme page: fold-out sections + save bar in reach ── */
+.theme-fold { padding: 0; overflow: hidden; }
+.theme-fold__head {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 3.25rem;
+  padding: 0.75rem 1rem;
+  font-size: 0.95rem;
+}
+.theme-fold.is-open .theme-fold__head { border-bottom: 1px solid var(--border); }
+.theme-fold__body { padding: 1rem; }
+@media (min-width: 640px) { .theme-fold__body { padding: 1.25rem 1.5rem; } }
+/* The fold header already names the section */
+.theme-fold .theme-block-title { display: none; }
+.theme-savebar {
+  position: sticky;
+  bottom: 0;
+  z-index: 20;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding: 0.75rem;
+  border-radius: 1rem;
+  border: 1px solid var(--border);
+  background: color-mix(in srgb, var(--bg-header) 88%, transparent);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+}
+@media (max-width: 767px) {
+  /* sit just above the admin bottom tab bar */
+  .theme-savebar { bottom: calc(4.4rem + env(safe-area-inset-bottom, 0px)); }
+}
+
+/* Profits on phones: KPI cards stay 2-up without their explainer lines */
+@media (max-width: 639px) {
+  .admin-dash-grid--profit-stats { gap: 0.5rem; }
+  .admin-dash-grid--profit-stats .admin-dash-stat__help { display: none; }
+}

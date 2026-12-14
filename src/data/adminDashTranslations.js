@@ -24,6 +24,9 @@ export const adminDashTranslations = {
     adminProductsViewManual: 'منتجات يدوية',
     adminUsersTotalLabel: 'عدد المستخدمين',
     adminRechargesTotalLabel: 'عدد طلبات الشحن',
+    adminContactBackToList: 'كل الرسائل',
+    adminThemeFoldPresets: 'ثيمات جاهزة',
+    adminThemeFoldColors: 'ألوان مخصصة',
   },
   en: {
     adminStoreTab: 'Store',
@@ -49,5 +52,8 @@ export const adminDashTranslations = {
     adminProductsViewManual: 'Manual products',
     adminUsersTotalLabel: 'Users',
     adminRechargesTotalLabel: 'Top-up requests',
+    adminContactBackToList: 'All messages',
+    adminThemeFoldPresets: 'Ready-made themes',
+    adminThemeFoldColors: 'Custom colors',
   },
 };

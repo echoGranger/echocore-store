@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { Palette, Loader2, CheckCircle, AlertCircle, RefreshCw, Save, RotateCcw, Sparkles, Sparkle, ImageIcon, Check, Sun, Moon } from 'lucide-react';
+import { Palette, Loader2, CheckCircle, AlertCircle, RefreshCw, Save, RotateCcw, Sparkles, Sparkle, ImageIcon, Check, Sun, Moon, ChevronDown, Brush } from 'lucide-react';
 import { Spinner } from '../routing/PageLoader';
 import { fetchStoreSettings, saveStoreSettings } from '../../lib/storeSettings';
 import { uploadImage } from '../../lib/uploadImage';
@@ -33,6 +33,31 @@ import {
 } from '../../lib/theme';
 import { WALLPAPER_PRESETS } from '../../lib/wallpaperPresets';
 import { FONT_PRESETS, findFontPreset, findFontPresetByStack, ensureFontLoaded } from '../../lib/fontPresets';
+
+/** One collapsible section of the theme page — only one is open at a time. */
+function ThemeFold({ id, title, icon: Icon, openId, onToggle, children }) {
+  const open = openId === id;
+  return (
+    <section className={`theme-fold card${open ? ' is-open' : ''}`}>
+      <button
+        type="button"
+        className="theme-fold__head"
+        onClick={() => onToggle(open ? '' : id)}
+        aria-expanded={open}
+        aria-controls={`theme-fold-${id}`}
+      >
+        <Icon className="w-4 h-4 text-[var(--accent)] shrink-0" aria-hidden="true" />
+        <span className="flex-1 text-start font-bold">{title}</span>
+        <ChevronDown className={`w-4 h-4 text-[var(--text-muted)] transition-transform${open ? ' rotate-180' : ''}`} aria-hidden="true" />
+      </button>
+      {open && (
+        <div id={`theme-fold-${id}`} className="theme-fold__body">
+          {children}
+        </div>
+      )}
+    </section>
+  );
+}
 
 function SliderField({ label, value, min, max, step, onChange }) {
   return (
@@ -86,7 +111,7 @@ function AppearanceSettings({ form, t, lang, onChange, onColorModeChange }) {
 
   return (
     <div className="appearance-block">
-      <h3 className="text-lg font-black flex items-center gap-2 mb-1">
+      <h3 className="theme-block-title text-lg font-black flex items-center gap-2 mb-1">
         <Sparkles className="w-4.5 h-4.5 text-[var(--accent)]" />
         {t.appearanceSettings}
       </h3>
@@ -226,7 +251,7 @@ function BackgroundSettings({ form, t, lang, onChange }) {
 
   return (
     <div className="background-block">
-      <h3 className="text-lg font-black flex items-center gap-2 mb-1">
+      <h3 className="theme-block-title text-lg font-black flex items-center gap-2 mb-1">
         <Sparkle className="w-4.5 h-4.5 text-[var(--accent)]" />
         {t.backgroundSettings}
       </h3>
@@ -428,8 +453,8 @@ function LogoSettings({ form, displayTheme, t, onChange, onCoreColorChange, onBg
   };
 
   return (
-    <div className="mb-6 pt-6 border-t border-[var(--border)]">
-      <h3 className="text-lg font-black flex items-center gap-2 mb-1">
+    <div className="theme-logo-block">
+      <h3 className="theme-block-title text-lg font-black flex items-center gap-2 mb-1">
         <ImageIcon className="w-4.5 h-4.5 text-[var(--accent)]" />
         {t.logoSettings}
       </h3>
@@ -905,6 +930,7 @@ function ThemePreview({ theme, t }) {
 }
 
 export default function AdminThemeSettings({ t = {}, lang = 'ar', onSaved }) {
+  const [openFold, setOpenFold] = useState('presets');
   const isAr = lang === 'ar';
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -1048,40 +1074,11 @@ export default function AdminThemeSettings({ t = {}, lang = 'ar', onSaved }) {
   const displayTheme = buildFullTheme(form);
 
   return (
-    <div className="space-y-6">
-      <div className="card p-5 sm:p-6">
-        <div className="flex flex-wrap items-start justify-between gap-4 mb-6">
-          <div>
-            <h2 className="text-xl font-black flex items-center gap-2">
-              <Palette className="w-5 h-5 text-[var(--accent)]" />
-              {t.themeSettings}
-            </h2>
-            <p className="text-sm text-[var(--text-sec)] mt-1 max-w-2xl">
-              {t.themeSettingsHelp}
-            </p>
-          </div>
-          <div className="text-xs px-3 py-1.5 rounded-full border border-[var(--border)] text-[var(--text-muted)]">
-            {t.livePreview}
-          </div>
-        </div>
+    <div className="space-y-3">
+        <p className="text-xs text-[var(--text-sec)] leading-relaxed">{t.themeSettingsHelp}</p>
 
-        <div className="appearance-bg-grid mb-6">
-          <AppearanceSettings
-            form={form}
-            t={t}
-            lang={lang}
-            onChange={handleFieldChange}
-            onColorModeChange={handleColorModeChange}
-          />
-          <BackgroundSettings
-            form={form}
-            t={t}
-            lang={lang}
-            onChange={handleFieldChange}
-          />
-        </div>
-
-        <div className="mb-6">
+        <ThemeFold id="presets" title={t.adminThemeFoldPresets} icon={Palette} openId={openFold} onToggle={setOpenFold}>
+        <div>
           <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
             <div className="text-xs text-[var(--text-muted)] flex items-center gap-1.5">
               {isLightColorMode(form) ? (
@@ -1128,6 +1125,28 @@ export default function AdminThemeSettings({ t = {}, lang = 'ar', onSaved }) {
           </div>
         </div>
 
+        </ThemeFold>
+
+        <ThemeFold id="look" title={t.appearanceSettings} icon={Sparkles} openId={openFold} onToggle={setOpenFold}>
+          <AppearanceSettings
+            form={form}
+            t={t}
+            lang={lang}
+            onChange={handleFieldChange}
+            onColorModeChange={handleColorModeChange}
+          />
+        </ThemeFold>
+
+        <ThemeFold id="background" title={t.backgroundSettings} icon={Sparkle} openId={openFold} onToggle={setOpenFold}>
+          <BackgroundSettings
+            form={form}
+            t={t}
+            lang={lang}
+            onChange={handleFieldChange}
+          />
+        </ThemeFold>
+
+        <ThemeFold id="logo" title={t.logoSettings} icon={ImageIcon} openId={openFold} onToggle={setOpenFold}>
         <LogoSettings
           form={form}
           displayTheme={displayTheme}
@@ -1138,6 +1157,9 @@ export default function AdminThemeSettings({ t = {}, lang = 'ar', onSaved }) {
           onClearLogo={handleClearLogo}
         />
 
+        </ThemeFold>
+
+        <ThemeFold id="colors" title={t.adminThemeFoldColors} icon={Brush} openId={openFold} onToggle={setOpenFold}>
         <div className="grid lg:grid-cols-[1.1fr_0.9fr] gap-6">
           <div className="space-y-5">
             {THEME_FIELD_GROUPS.map((group) => (
@@ -1164,6 +1186,8 @@ export default function AdminThemeSettings({ t = {}, lang = 'ar', onSaved }) {
           <ThemePreview theme={form} t={t} />
         </div>
 
+        </ThemeFold>
+
         {error && (
           <div className="mt-6 flex items-start gap-2 p-3 rounded-xl bg-red-500/10 border border-red-500/25 text-red-400 text-sm">
             <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5" />
@@ -1177,7 +1201,7 @@ export default function AdminThemeSettings({ t = {}, lang = 'ar', onSaved }) {
           </div>
         )}
 
-        <div className="flex flex-wrap gap-2 mt-6 pt-4 border-t border-[var(--border)]">
+        <div className="theme-savebar">
           <button type="button" onClick={handleSave} disabled={saving} className="btn btn-primary action-chip gap-2 !border-0">
             {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
             {t.save || t.saveTheme}
@@ -1191,7 +1215,6 @@ export default function AdminThemeSettings({ t = {}, lang = 'ar', onSaved }) {
             {t.refresh}
           </button>
         </div>
-      </div>
     </div>
   );
 }

@@ -577,38 +577,31 @@ export default function AdminProfitStatsPage({
   }
 
   return (
-    <div className="admin-profit-page space-y-6 sm:space-y-8">
-      {/* Period + legend */}
-      <AdminDashSection
-        title={t.adminProfitStatsTitle}
-        description={t.adminProfitStatsSubtitle}
-        className="admin-dash-section--profit"
-        icon={TrendingUp}
-        action={(
-          <div className="admin-profit-period" role="group" aria-label={t.adminProfitPeriodLabel}>
-            <CalendarRange className="w-4 h-4 admin-profit-period__icon" aria-hidden />
-            {PROFIT_PERIOD_OPTIONS.map((days) => {
-              const active = periodDays === days;
-              const label = periodLabel(days, t);
-              return (
-                <button
-                  key={days == null ? 'all' : days}
-                  type="button"
-                  onClick={() => setPeriodDays(days)}
-                  className={`admin-profit-period__btn${active ? ' admin-profit-period__btn--active' : ''}`}
-                  aria-pressed={active}
-                >
-                  {label}
-                </button>
-              );
-            })}
-          </div>
-        )}
-      >
+    <div className="admin-profit-page space-y-4 sm:space-y-8">
+      {/* Period: one swipeable line (the page title above already names the page) */}
+      <div className="space-y-1.5">
+        <div className="admin-profit-period admin-chip-row" role="group" aria-label={t.adminProfitPeriodLabel}>
+          <CalendarRange className="w-4 h-4 admin-profit-period__icon shrink-0" aria-hidden />
+          {PROFIT_PERIOD_OPTIONS.map((days) => {
+            const active = periodDays === days;
+            const label = periodLabel(days, t);
+            return (
+              <button
+                key={days == null ? 'all' : days}
+                type="button"
+                onClick={() => setPeriodDays(days)}
+                className={`admin-profit-period__btn${active ? ' admin-profit-period__btn--active' : ''}`}
+                aria-pressed={active}
+              >
+                {label}
+              </button>
+            );
+          })}
+        </div>
         <p className="admin-profit-period-note">
           {formatMessage(t.adminProfitPeriodActive, { range: rangeLabel })}
         </p>
-      </AdminDashSection>
+      </div>
 
       {/* KPI grid */}
       <div className="admin-dash-grid admin-dash-grid--profit-stats">

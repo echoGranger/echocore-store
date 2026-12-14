@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  ArrowDown, ArrowUp, CalendarClock, Eye, Loader2, PartyPopper, Play, Plus, RotateCcw, Save, Square, Trash2, Upload, X,
+  ArrowDown, ArrowUp, CalendarClock, Eye, Loader2, Play, Plus, RotateCcw, Save, Square, Trash2, Upload, X,
 } from 'lucide-react';
 import ConfirmDialog from '../ui/ConfirmDialog';
 import { fetchStoreMarkupPercent } from '../../lib/adminOfferPricing';
@@ -280,13 +280,7 @@ export default function AdminEventsManager({ t = {}, lang = 'ar', games = [], or
   return (
     <div className="card p-4 sm:p-6 space-y-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h3 className="font-bold text-lg sm:text-xl flex items-center gap-2">
-            <PartyPopper className="w-5 h-5 text-[var(--accent)]" />
-            {t.adminEventsTitle}
-          </h3>
-          <p className="text-xs sm:text-sm text-[var(--text-sec)] mt-1 max-w-2xl leading-relaxed">{t.adminEventsDesc}</p>
-        </div>
+        <p className="hidden sm:block min-w-0 flex-1 text-sm text-[var(--text-sec)] max-w-2xl leading-relaxed">{t.adminEventsDesc}</p>
         <button type="button" className="btn btn-primary inline-flex items-center gap-1.5" onClick={() => openEvent(newEvent())}>
           <Plus className="w-4 h-4" />
           {t.eventNew}

@@ -554,15 +554,9 @@ export default function AdminHomeLayoutSettings({
     <div className="space-y-4">
       <div className="card p-4 sm:p-5">
         <div className="flex flex-wrap items-start justify-between gap-3 mb-4">
-          <div className="min-w-0">
-            <h2 className="text-lg sm:text-xl font-black flex items-center gap-2">
-              <LayoutGrid className="w-5 h-5 text-[var(--accent)]" />
-              {t.homeLayoutSettings}
-            </h2>
-            <p className="text-sm text-[var(--text-sec)] mt-1 max-w-2xl leading-relaxed">
-              {t.homeLayoutHelpV2}
-            </p>
-          </div>
+          <p className="hidden sm:block min-w-0 text-sm text-[var(--text-sec)] max-w-2xl leading-relaxed">
+            {t.homeLayoutHelpV2}
+          </p>
           <div className="flex flex-wrap gap-2">
             {onPreviewHomepage && (
               <button

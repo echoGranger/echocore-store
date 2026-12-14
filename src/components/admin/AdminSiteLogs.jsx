@@ -264,10 +264,10 @@ export default function AdminSiteLogs({ t = {}, lang = 'ar', onNotify }) {
               <Activity size={20} className="text-[var(--accent)] shrink-0" />
               <span className="truncate">{t.activityMonitorTitle}</span>
             </h2>
-            <p className="text-sm text-[var(--text-sec)] mt-1 leading-relaxed">
+            <p className="hidden sm:block text-sm text-[var(--text-sec)] mt-1 leading-relaxed">
               {t.activityMonitorSubtitle}
             </p>
-            <p className="text-xs text-[var(--text-muted)] mt-1">
+            <p className="hidden sm:block text-xs text-[var(--text-muted)] mt-1">
               {String(t.activityRetentionNote || '').replace('{days}', String(RETENTION_DAYS))}
             </p>
           </div>
